@@ -130,14 +130,14 @@ cargo xwin build --release --features custom-protocol --target x86_64-pc-windows
 ## 许可证
 
 本项目基于 [MIT License](./LICENSE) 开源。
-
+本项目基于https://github.com/ForgetiExistence/WorkMami二次修改，新增最小化到托盘图标和程序的配置文件可配置目录
 ## 联系
 
-- 个人博客：www.majiabin.com
-- 交流可提 Issue，或关注公众号：
+- 个人邮箱：xynetstudio@163.com
+- 交流可提 Issue，或关注公众号：特快云(xynetstudio)
 
 <div align="center">
-  <img src="./website/wechat-qr.jpg" alt="老马公众号二维码" width="160" />
+  <img src="./website/wechat-qr.jpg" alt="特快云公众号二维码" width="160" />
   <br/>
   <sub>扫一扫关注公众号</sub>
 </div>
