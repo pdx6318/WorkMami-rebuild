@@ -94,6 +94,9 @@ jobs:
       - name: Collect & sign APKs
         run: |
           set -euo pipefail
+          # 产物按「名称+版本号+架构」命名，版本号取自 tauri.conf.json
+          VERSION=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
           mkdir -p dist/android
           BT="$ANDROID_SDK_ROOT/build-tools/37.0.0"
           export PATH="$BT:$PATH"
@@ -105,14 +108,19 @@ jobs:
           if [ "${#APKS[@]}" -eq 0 ]; then echo "no apk produced"; exit 1; fi
           for apk in "${APKS[@]}"; do
             echo "found: $apk"
-            base=$(basename "$apk" | sed 's/-unsigned//')
+            case "$apk" in
+              *arm64*) abi="arm64-v8a" ;;
+              */arm/*|*armv7*) abi="armeabi-v7a" ;;
+              *) abi="universal" ;;
+            esac
+            out="dist/android/WorkMami-${VERSION}-${abi}.apk"
             if "$BT/apksigner" verify "$apk" >/dev/null 2>&1; then
-              cp "$apk" "dist/android/${base}"
+              cp "$apk" "$out"
             else
-              aligned="dist/android/aligned-${base}"
+              aligned="$RUNNER_TEMP/aligned-${abi}.apk"
               "$BT/zipalign" -f -p 4 "$apk" "$aligned"
               "$BT/apksigner" sign --ks "$KEYSTORE" --ks-pass pass:android --key-pass pass:android \
-                --ks-key-alias wmdebug --out "dist/android/${base}" "$aligned"
+                --ks-key-alias wmdebug --out "$out" "$aligned"
               rm -f "$aligned"
             fi
           done
@@ -121,13 +129,14 @@ jobs:
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: WorkMami-android-apk
+          name: WorkMami-${{ env.VERSION }}-android-apk
           path: dist/android/*.apk
           if-no-files-found: error
 
   ios:
     name: iOS Unsigned IPA
-    runs-on: macos-15
+    # 用 Intel 版 macOS runner：arm64（macos-15）免费队列容量紧张，排队 15 分钟会被取消
+    runs-on: macos-15-intel
     timeout-minutes: 120
     steps:
       - name: Checkout
@@ -166,19 +175,21 @@ jobs:
         run: |
           set -euo pipefail
           export PATH="$HOME/.cargo/bin:$PATH"
+          VERSION=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
           npx tauri ios build --no-sign --target aarch64 --ci
           IPA=$(find src-tauri/gen/apple -name "*.ipa" | head -n1)
           echo "IPA: $IPA"
           test -n "$IPA"
           mkdir -p dist
-          cp "$IPA" dist/WorkMami-unsigned.ipa
+          cp "$IPA" "dist/WorkMami-${VERSION}-unsigned.ipa"
           ls -lh dist/
 
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
         with:
-          name: WorkMami-ios-ipa-unsigned
-          path: dist/WorkMami-unsigned.ipa
+          name: WorkMami-${{ env.VERSION }}-ios-ipa-unsigned
+          path: dist/WorkMami-*-unsigned.ipa
           if-no-files-found: error
 
   release:
@@ -191,7 +202,7 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           path: artifacts
-          pattern: "{WorkMami-android-apk,WorkMami-ios-ipa-unsigned}"
+          pattern: "WorkMami-*"
           merge-multiple: true
 
       - name: List artifacts
