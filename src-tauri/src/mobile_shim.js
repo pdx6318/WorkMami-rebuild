@@ -81,9 +81,10 @@
       });
     } catch (e) {}
 
-    // 回到应用的本地入口（iOS: tauri://localhost，Android: http://tauri.localhost）
-    var HOME =
-      location.protocol === "tauri:" ? "tauri://localhost/" : "http://tauri.localhost/";
+    // 触发原生退出：Rust 插件的 on_navigation 拦截该地址并导航回应用。
+    // 不能直接跳应用地址（iOS 禁止页面脚本跳 tauri://），也不能调应用命令
+    // （Tauri 的 ACL 会拦截远程授权页发起的 IPC）。
+    var EXIT_URL = "https://wm-exit.invalid/__wm_exit__";
 
     function mountBack() {
       if (!document.body) return;
@@ -109,12 +110,33 @@
       s.boxShadow = "0 6px 20px rgba(0,0,0,0.35)";
       s.webkitTapHighlightColor = "transparent";
       s.cursor = "pointer";
+      var leaving = false;
+      function leaveLogin() {
+        if (leaving) return;
+        leaving = true;
+        try { b.textContent = "正在返回…"; } catch (e) {}
+        try {
+          location.href = EXIT_URL;
+        } catch (e) {}
+        // 若原生拦截未生效，恢复按钮以便重试
+        setTimeout(function () {
+          leaving = false;
+          try { b.textContent = "← 返回应用"; } catch (e) {}
+        }, 1500);
+      }
       b.addEventListener(
         "click",
         function (ev) {
           ev.preventDefault();
           ev.stopPropagation();
-          location.href = HOME;
+          leaveLogin();
+        },
+        true,
+      );
+      b.addEventListener(
+        "touchstart",
+        function (ev) {
+          ev.stopPropagation();
         },
         true,
       );

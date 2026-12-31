@@ -12,7 +12,7 @@ macOS（Apple 芯片 / Intel）&nbsp;·&nbsp; Windows&nbsp;·&nbsp; Android&nbsp
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-pink.svg)](./LICENSE)
 ![Platform](https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Android%20%7C%20iOS-lightgrey)
-![Version](https://img.shields.io/badge/version-v0.2.0-ec4899)
+![Version](https://img.shields.io/badge/version-v0.2.1-ec4899)
 
 </div>
 
@@ -55,8 +55,8 @@ WorkMami 把散落在多个 WorkBuddy 账号里的额度、任务和签到，收
 
 | 文件 | 平台 | 说明 |
 | --- | --- | --- |
-| `WorkMami-<版本>-arm64-v8a.apk` / `WorkMami-<版本>-armeabi-v7a.apk` | Android 7.0+（minSdk 24） | 可安装 APK（如 `WorkMami-0.2.0-arm64-v8a.apk`） |
-| `WorkMami-<版本>-unsigned.ipa` | iOS 14+ | **未签名**，需用 AltStore / Sideloadly / 全能签等工具自签后安装（如 `WorkMami-0.2.0-unsigned.ipa`） |
+| `WorkMami-<版本>-arm64-v8a.apk` / `WorkMami-<版本>-armeabi-v7a.apk` | Android 7.0+（minSdk 24） | 可安装 APK（如 `WorkMami-0.2.1-arm64-v8a.apk`） |
+| `WorkMami-<版本>-unsigned.ipa` | iOS 14+ | **未签名**，需用 AltStore / Sideloadly / 全能签等工具自签后安装（如 `WorkMami-0.2.1-unsigned.ipa`） |
 
 移动端能力说明：
 

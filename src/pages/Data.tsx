@@ -280,6 +280,15 @@ export default function DataPage() {
 
   return (
     <div className="wm-page">
+      {mobile && (
+        <Alert
+          type="info"
+          showIcon
+          style={{ marginBottom: 12 }}
+          message="移动端无法同步电脑上的 WorkBuddy 数据"
+          description="数据管理读取的是电脑本机 WorkBuddy 客户端的数据目录（会话、记忆、Agent 设定、技能、产出文件），这些文件只保存在电脑上、不会上传到云端。手机上没有这个目录，所以这里列表为空属于正常现象；请在电脑端使用桌面版 WorkMami 管理这些数据，手机端可使用账号、积分、签到、用量、反代等功能。"
+        />
+      )}
       <Row gutter={16}>
         <Col xs={24} md={5}>
           <Card title="类别" size="small">
@@ -365,7 +374,17 @@ export default function DataPage() {
                 pageSizeOptions: [15, 50, 100, 200],
                 showTotal: (t) => `共 ${t} 条`,
               }}
-              locale={{ emptyText: <Empty description="该类别暂无数据" /> }}
+              locale={{
+                emptyText: (
+                  <Empty
+                    description={
+                      mobile
+                        ? "移动端无法读取电脑本地的 WorkBuddy 数据"
+                        : "该类别暂无数据"
+                    }
+                  />
+                ),
+              }}
             />
           </Card>
         </Col>

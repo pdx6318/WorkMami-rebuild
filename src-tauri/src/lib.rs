@@ -216,6 +216,7 @@ pub fn run() {
         commands::list_models,
         commands::oauth_begin,
         commands::oauth_poll,
+        commands::oauth_cancel,
         commands::checkin_status,
         commands::checkin_all,
         commands::checkin_one,

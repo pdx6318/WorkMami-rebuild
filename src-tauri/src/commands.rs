@@ -352,6 +352,11 @@ pub async fn oauth_begin(app: tauri::AppHandle, state: State<'_, Arc<AppState>>)
 }
 
 #[tauri::command]
+pub fn oauth_cancel(app: tauri::AppHandle) {
+    oauth::cancel(&app);
+}
+
+#[tauri::command]
 pub async fn oauth_poll(state: State<'_, Arc<AppState>>, session_id: String) -> R<Value> {
     match oauth::poll(state.inner(), &session_id).await {
         Ok(oauth::PollOutcome::Pending) => Ok(serde_json::json!({"status": "pending"})),

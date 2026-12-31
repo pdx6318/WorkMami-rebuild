@@ -88,7 +88,7 @@ function Brand({ isDark }: { isDark: boolean }) {
             letterSpacing: 7,
             marginRight: -7,
             background:
-              "linear-gradient(95deg,#0f0f12 0%,#1f6f5c 55%,#16a37a 100%)",
+              "linear-gradient(95deg,#6d28d9 0%,#8b5cf6 50%,#c084fc 100%)",
             WebkitBackgroundClip: "text",
             backgroundClip: "text",
             color: "transparent",
@@ -178,7 +178,7 @@ export default function App() {
 
   const theme = useMemo<ThemeConfig>(
     () => ({
-      token: { colorPrimary: "#1677ff", borderRadius: 8 },
+      token: { colorPrimary: "#7c3aed", borderRadius: 8 },
       algorithm: isDark ? antdTheme.darkAlgorithm : antdTheme.defaultAlgorithm,
     }),
     [isDark],

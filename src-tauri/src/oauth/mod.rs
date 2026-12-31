@@ -133,6 +133,17 @@ async fn open_login_page(app: &AppHandle, auth_url: &str, label: &str) -> WmResu
 /// 登录流程收尾：
 /// - 桌面端关闭登录窗口；
 /// - 移动端把主 WebView 切回应用（如果用户已经手动返回应用则不再跳转，避免打断页面）。
+/// 移动端主 WebView 的应用入口地址（用于从登录页返回）。
+/// iOS 用 `tauri://localhost`，Android 用 `http://tauri.localhost`。
+#[cfg(mobile)]
+fn mobile_home_url() -> &'static str {
+    if cfg!(target_os = "ios") {
+        "tauri://localhost/"
+    } else {
+        "http://tauri.localhost/"
+    }
+}
+
 fn finish_login_page(app: &AppHandle, label: &str, return_url: Option<&str>) {
     #[cfg(desktop)]
     {
@@ -150,9 +161,51 @@ fn finish_login_page(app: &AppHandle, label: &str, return_url: Option<&str>) {
                     return;
                 }
             }
-            let target = return_url.unwrap_or("tauri://localhost");
+            let target = return_url
+                .map(|s| s.to_string())
+                .unwrap_or_else(|| mobile_home_url().to_string());
             if let Ok(url) = target.parse::<tauri::Url>() {
                 let _ = w.navigate(url);
+            }
+        }
+    }
+}
+
+/// 用户主动取消 / 退出登录页（移动端悬浮「返回应用」按钮触发）：
+/// 结束所有等待中的会话（后台轮询循环随之下线），并由原生侧把主 WebView 切回应用。
+/// 原生导航不依赖页面内 JS 跳转协议（iOS 上 `tauri://` 无法由页面脚本直接跳转）。
+pub fn cancel(app: &AppHandle) {
+    let mut return_url: Option<String> = None;
+    {
+        let mut m = caps().lock().unwrap();
+        for c in m.values_mut() {
+            if c.return_url.is_some() {
+                return_url = c.return_url.clone();
+            }
+            if c.account.is_none() {
+                c.done = true;
+            }
+        }
+    }
+    #[cfg(desktop)]
+    {
+        let _ = return_url;
+        // 桌面端：关闭所有登录窗口，等价于用户点关闭。
+        for (lbl, w) in app.webview_windows() {
+            if lbl.starts_with(OAUTH_LABEL_PREFIX) {
+                let _ = w.close();
+            }
+        }
+    }
+    #[cfg(mobile)]
+    {
+        if let Some(w) = app.get_webview_window("main") {
+            let target = return_url
+                .unwrap_or_else(|| mobile_home_url().to_string());
+            if let Ok(url) = target.parse::<tauri::Url>() {
+                if let Err(e) = w.navigate(url) {
+                    tracing::warn!("返回应用页面失败: {e}");
+                }
             }
         }
     }
