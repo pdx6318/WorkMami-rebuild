@@ -84,6 +84,19 @@ jobs:
           ANDROID_NDK_HOME: ${{ env.ANDROID_SDK_ROOT }}/ndk/${{ env.NDK_VERSION }}
         run: npx tauri android init --ci --skip-targets-install
 
+      # tauri android init 只会解包模板自带的默认图标，不会读取 src-tauri/icons/android，
+      # 因此 init 后需要把仓库里已生成好的图标资源覆盖进 Android 工程。
+      - name: Apply app icon (Android)
+        run: |
+          set -euo pipefail
+          RES="src-tauri/gen/android/app/src/main/res"
+          for d in src-tauri/icons/android/mipmap-*; do
+            n="$(basename "$d")"
+            mkdir -p "$RES/$n"
+            cp -f "$d"/* "$RES/$n/"
+          done
+          ls "$RES/mipmap-xxxhdpi"
+
       - name: Build APK (arm64-v8a + armeabi-v7a)
         env:
           ANDROID_HOME: ${{ env.ANDROID_SDK_ROOT }}
@@ -176,6 +189,52 @@ jobs:
 
       - name: Init iOS project
         run: npx tauri ios init --ci
+
+      # tauri ios init 只会解包模板自带的默认图标，不会读取 src-tauri/icons/ios，
+      # 因此 init 后需要按 Contents.json 把仓库里已生成好的 AppIcon 覆盖进 Xcode 工程。
+      - name: Apply app icon (iOS)
+        run: |
+          python3 - <<'PY'
+          import glob, json, os, shutil, struct
+          sets = glob.glob('src-tauri/gen/apple/**/AppIcon.appiconset', recursive=True)
+          if not sets:
+              raise SystemExit('AppIcon.appiconset not found')
+          iconset = sets[0]
+          src = 'src-tauri/icons/ios'
+          def png_size(p):
+              with open(p, 'rb') as f:
+                  d = f.read(24)
+              return struct.unpack('>II', d[16:24])
+          by_name, by_size = {}, {}
+          for p in glob.glob(os.path.join(src, '*.png')):
+              by_name[os.path.basename(p)] = p
+              by_size.setdefault(png_size(p), p)
+          cs = os.path.join(iconset, 'Contents.json')
+          n = 0
+          if os.path.exists(cs):
+              data = json.load(open(cs, encoding='utf-8'))
+              for img in data.get('images', []):
+                  fn = img.get('filename')
+                  if not fn:
+                      continue
+                  cand = by_name.get(fn)
+                  if not cand:
+                      size = str(img.get('size', '0x0'))
+                      scale = float(str(img.get('scale', '1x')).rstrip('x'))
+                      w = round(float(size.split('x')[0]) * scale)
+                      h = round(float(size.split('x')[1]) * scale) if 'x' in size else w
+                      cand = by_size.get((w, h))
+                  if cand:
+                      shutil.copyfile(cand, os.path.join(iconset, fn))
+                      n += 1
+                  else:
+                      print('warn: no source icon for', fn)
+          else:
+              for name, p in by_name.items():
+                  shutil.copyfile(p, os.path.join(iconset, name))
+                  n += 1
+          print(f'applied {n} iOS icons -> {iconset}')
+          PY
 
       - name: Build unsigned IPA
         run: |
