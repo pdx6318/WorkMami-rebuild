@@ -47,13 +47,12 @@ WorkMami 把散落在多个 WorkBuddy 账号里的额度、任务和签到，收
 
 > 不确定 Mac 芯片？点左上角  → "关于本机"：显示 **M 开头**选 Apple 芯片版，显示 **Intel** 选 Intel 版。
 
-### 移动端（Android / iOS）
+### 移动端（iOS）
 
-移动端由 GitHub Actions 自动构建（`.github/workflows/mobile.yml`）：推送 `main` 或在 Actions 页面手动触发后，产物会上传到 Release 的 `mobile-latest` 标签下：
+移动端目前仅构建 iOS 版本，由 GitHub Actions 自动构建（`.github/workflows/mobile.yml`）：推送 `main` 或在 Actions 页面手动触发后，产物会上传到 Release 的 `mobile-latest` 标签下：
 
 | 文件 | 平台 | 说明 |
 | --- | --- | --- |
-| `WorkMami-<版本>-arm64-v8a.apk` / `WorkMami-<版本>-armeabi-v7a.apk` | Android 7.0+（minSdk 24） | 可安装 APK（如 `WorkMami-0.2.4-arm64-v8a.apk`） |
 | `WorkMami-<版本>-unsigned.ipa` | iOS 14+ | **未签名**，需用 AltStore / Sideloadly / 全能签等工具自签后安装（如 `WorkMami-0.2.4-unsigned.ipa`） |
 
 移动端能力说明：

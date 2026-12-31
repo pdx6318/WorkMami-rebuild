@@ -1,8 +1,6 @@
-name: Build Mobile (Android APK + iOS IPA)
+name: Build iOS IPA
 
-# 推送 main 或手动触发时构建：
-#   - Android：可安装的 APK（未配置正式签名时自动用临时 debug 证书签名）
-#   - iOS：未签名 IPA（需用 AltStore / Sideloadly / 全能签等工具重签后安装）
+# 推送 main 或手动触发时构建 iOS 未签名 IPA（需用 AltStore / Sideloadly / 全能签等工具重签后安装）。
 # 构建产物会同时上传为 Artifact，并覆盖发布到 Release 标签 `mobile-latest` 方便直接下载。
 
 on:
@@ -21,137 +19,6 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  android:
-    name: Android APK
-    runs-on: ubuntu-22.04
-    timeout-minutes: 90
-    env:
-      NDK_VERSION: 27.2.12479018
-      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
-      ANDROID_HOME: /usr/local/lib/android/sdk
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: "20"
-          cache: "npm"
-
-      - name: Setup Rust
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: aarch64-linux-android,armv7-linux-androideabi
-
-      - name: Rust cache
-        uses: swatinem/rust-cache@v2
-        with:
-          workspaces: src-tauri -> target
-          key: android
-
-      - name: Setup Java 17
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: "17"
-
-      - name: Setup Android SDK
-        run: |
-          set -euo pipefail
-          SDK="$ANDROID_SDK_ROOT"
-          CMDLINE="$(ls -d "$SDK"/cmdline-tools/*/bin | head -n1)"
-          echo "using cmdline-tools: $CMDLINE"
-          echo "$CMDLINE" >> "$GITHUB_PATH"
-          echo "$SDK/platform-tools" >> "$GITHUB_PATH"
-          "$CMDLINE/sdkmanager" --version
-
-      - name: Install NDK & build tools
-        run: |
-          yes | sdkmanager --licenses >/dev/null 2>&1 || true
-          sdkmanager "ndk;${NDK_VERSION}" "platforms;android-37.0" "build-tools;37.0.0" "platform-tools"
-
-      - name: Install npm dependencies
-        run: npm ci
-
-      - name: Build frontend
-        run: npm run build
-
-      - name: Init Android project
-        env:
-          ANDROID_HOME: ${{ env.ANDROID_SDK_ROOT }}
-          NDK_HOME: ${{ env.ANDROID_SDK_ROOT }}/ndk/${{ env.NDK_VERSION }}
-          ANDROID_NDK_HOME: ${{ env.ANDROID_SDK_ROOT }}/ndk/${{ env.NDK_VERSION }}
-        run: npx tauri android init --ci --skip-targets-install
-
-      # tauri android init 只会解包模板自带的默认图标，不会读取 src-tauri/icons/android，
-      # 因此 init 后需要把仓库里已生成好的图标资源覆盖进 Android 工程。
-      - name: Apply app icon (Android)
-        run: |
-          set -euo pipefail
-          RES="src-tauri/gen/android/app/src/main/res"
-          for d in src-tauri/icons/android/mipmap-*; do
-            n="$(basename "$d")"
-            mkdir -p "$RES/$n"
-            cp -f "$d"/* "$RES/$n/"
-          done
-          ls "$RES/mipmap-xxxhdpi"
-
-      - name: Build APK (arm64-v8a + armeabi-v7a)
-        env:
-          ANDROID_HOME: ${{ env.ANDROID_SDK_ROOT }}
-          NDK_HOME: ${{ env.ANDROID_SDK_ROOT }}/ndk/${{ env.NDK_VERSION }}
-          ANDROID_NDK_HOME: ${{ env.ANDROID_SDK_ROOT }}/ndk/${{ env.NDK_VERSION }}
-        run: npx tauri android build --apk --split-per-abi --target aarch64 armv7 --ci
-
-      - name: Collect & sign APKs
-        run: |
-          set -euo pipefail
-          # 产物按「名称+版本号+架构」命名，版本号取自 tauri.conf.json
-          VERSION=$(node -p "require('./src-tauri/tauri.conf.json').version")
-          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
-          mkdir -p dist/android
-          BT="$ANDROID_SDK_ROOT/build-tools/37.0.0"
-          export PATH="$BT:$PATH"
-          # 固定签名密钥（仓库内 .signing/wm.keystore），保证每个版本的 APK 签名一致、可覆盖升级
-          KEYSTORE="$GITHUB_WORKSPACE/.signing/wm.keystore"
-          KS_ALIAS="wm"
-          if [ ! -f "$KEYSTORE" ]; then
-            echo "warn: missing .signing/wm.keystore, generating a temporary one (upgrades will need reinstall)"
-            KEYSTORE="$RUNNER_TEMP/wm-temp.keystore"
-            keytool -genkeypair -v -keystore "$KEYSTORE" -storepass android -keypass android \
-              -alias "$KS_ALIAS" -keyalg RSA -keysize 2048 -validity 36500 \
-              -dname "CN=WorkMami, OU=Mobile, O=WorkMami, L=Beijing, C=CN" >/dev/null 2>&1 || true
-          fi
-          mapfile -t APKS < <(find src-tauri/gen/android -type f -name '*.apk')
-          if [ "${#APKS[@]}" -eq 0 ]; then echo "no apk produced"; exit 1; fi
-          for apk in "${APKS[@]}"; do
-            echo "found: $apk"
-            case "$apk" in
-              *arm64*) abi="arm64-v8a" ;;
-              */arm/*|*armv7*) abi="armeabi-v7a" ;;
-              *) abi="universal" ;;
-            esac
-            out="dist/android/WorkMami-${VERSION}-${abi}.apk"
-            if "$BT/apksigner" verify "$apk" >/dev/null 2>&1; then
-              cp "$apk" "$out"
-            else
-              aligned="$RUNNER_TEMP/aligned-${abi}.apk"
-              "$BT/zipalign" -f -p 4 "$apk" "$aligned"
-              "$BT/apksigner" sign --ks "$KEYSTORE" --ks-pass pass:android --key-pass pass:android \
-                --ks-key-alias "$KS_ALIAS" --out "$out" "$aligned"
-              rm -f "$aligned"
-            fi
-          done
-          ls -lh dist/android
-
-      - name: Upload APK artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: WorkMami-${{ env.VERSION }}-android-apk
-          path: dist/android/*.apk
-          if-no-files-found: error
-
   ios:
     name: iOS Unsigned IPA
     # 用 Intel 版 macOS runner：arm64（macos-15）免费队列容量紧张，排队 15 分钟会被取消
@@ -259,7 +126,7 @@ jobs:
 
   release:
     name: Publish Release (mobile-latest)
-    needs: [android, ios]
+    needs: [ios]
     if: (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master') && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     steps:
@@ -278,9 +145,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          NOTES="自动构建产物：Android APK（arm64-v8a / armeabi-v7a，可安装）与 iOS 未签名 IPA（需重签后安装）。"
+          NOTES="自动构建产物：iOS 未签名 IPA（需重签后安装）。"
           gh release view mobile-latest -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
             || gh release create mobile-latest -R "$GITHUB_REPOSITORY" \
                  --title "WorkMami Mobile 自动构建" --notes "$NOTES" --prerelease
+          # 清理历史上传的旧 APK 资产，Release 只保留 iOS IPA
+          gh release view mobile-latest -R "$GITHUB_REPOSITORY" --json assets \
+            --jq '.assets[].name' | grep -v '\.ipa$' | while read -r old; do
+              [ -n "$old" ] && gh release delete-asset mobile-latest "$old" -R "$GITHUB_REPOSITORY" -y || true
+            done
           gh release upload mobile-latest artifacts/* -R "$GITHUB_REPOSITORY" --clobber
           gh release view mobile-latest -R "$GITHUB_REPOSITORY" --json url,assets --jq '.url, (.assets[] | .name + " " + (.size | tostring))'
