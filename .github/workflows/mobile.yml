@@ -218,4 +218,4 @@ jobs:
             || gh release create mobile-latest -R "$GITHUB_REPOSITORY" \
                  --title "WorkMami Mobile 自动构建" --notes "$NOTES" --prerelease
           gh release upload mobile-latest artifacts/* -R "$GITHUB_REPOSITORY" --clobber
-          gh release view mobile-latest -R "$GITHUB_REPOSITORY" --json url,assets --jq '.url, (.assets[] | .name + " " + .size)'
+          gh release view mobile-latest -R "$GITHUB_REPOSITORY" --json url,assets --jq '.url, (.assets[] | .name + " " + (.size | tostring))'
