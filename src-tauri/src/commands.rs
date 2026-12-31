@@ -347,7 +347,7 @@ pub struct OAuthStart {
 
 #[tauri::command]
 pub async fn oauth_begin(app: tauri::AppHandle, state: State<'_, Arc<AppState>>) -> R<OAuthStart> {
-    let session_id = oauth::begin(&app, state.api.clone()).await?;
+    let session_id = oauth::begin(&app, state.inner().clone(), state.api.clone()).await?;
     Ok(OAuthStart { session_id })
 }
 

@@ -13,9 +13,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
 use chrono::Utc;
-use tauri::AppHandle;
-#[cfg(desktop)]
-use tauri::Manager;
+use tauri::{AppHandle, Manager};
 
 use crate::accounts;
 use crate::api::ApiClient;
@@ -36,29 +34,21 @@ pub fn on_window_event(label: &str, destroyed: bool) {
     if let Some(sid) = label.strip_prefix(OAUTH_LABEL_PREFIX) {
         let mut m = caps().lock().unwrap();
         if let Some(c) = m.get_mut(sid) {
-            if c.captured.is_none() {
+            if c.account.is_none() {
                 c.done = true;
             }
         }
     }
 }
 
-/// 已抓到的登录结果。
-struct Captured {
-    access: String,
-    refresh: String,
-    domain: String,
-    uid: String,
-    nickname: String,
-    etype: String,
-    expires_at: Option<i64>,
-}
-
 struct Capture {
     state: String,
     created: i64,
     done: bool,
-    captured: Option<Captured>,
+    /// 登录成功并入库后的账号，等待前端 poll 取走。
+    account: Option<accounts::Account>,
+    /// 移动端：打开登录页前主 WebView 的地址，登录完成后切回。
+    return_url: Option<String>,
 }
 
 static CAPTURES: OnceLock<Mutex<HashMap<String, Capture>>> = OnceLock::new();
@@ -74,9 +64,12 @@ pub enum PollOutcome {
 
 /// 打开 WorkBuddy 授权页：
 /// - 桌面端：弹出独立登录窗口（先清共享 WebView 会话，避免多账号“选择账号”弹窗）；
-/// - 移动端：Tauri 移动端为单 WebView 不能新建窗口，改由系统浏览器打开授权页，
-///   用户登录期间后端照常轮询 `state` 换 token，完成后回到 App 轮询即入库。
-async fn open_login_page(app: &AppHandle, auth_url: &str, label: &str) -> WmResult<()> {
+/// - 移动端：不依赖系统浏览器（部分设备没有浏览器 Activity），直接把应用主 WebView
+///   切到授权页（页面自带登录二维码），用户登录期间后端照常轮询 `state` 换 token，
+///   完成后自动入库并把主 WebView 切回应用。
+///
+/// 返回移动端登录前的页面地址（桌面端返回 None）。
+async fn open_login_page(app: &AppHandle, auth_url: &str, label: &str) -> WmResult<Option<String>> {
     #[cfg(desktop)]
     {
         let _ = app;
@@ -119,21 +112,54 @@ async fn open_login_page(app: &AppHandle, auth_url: &str, label: &str) -> WmResu
         // 清理是异步的且无完成回调，给足余量（上次 450ms 不够会抢跑），确保清理先于登录页加载完成。
         tokio::time::sleep(Duration::from_millis(1200)).await;
         let _ = win.navigate(url);
-        Ok(())
+        Ok(None)
     }
     #[cfg(mobile)]
     {
         let _ = label;
-        use tauri_plugin_opener::OpenerExt;
-        app.opener()
-            .open_url(auth_url.to_string(), None::<String>)
-            .map_err(|e| WmError::Other(format!("打开系统浏览器失败: {e}")))?;
-        Ok(())
+        let main = app
+            .get_webview_window("main")
+            .ok_or_else(|| WmError::Other("找不到主窗口，无法打开登录页".into()))?;
+        let return_url = main.url().ok().map(|u| u.to_string());
+        let url: tauri::Url = auth_url
+            .parse()
+            .map_err(|e| WmError::Other(format!("登录地址无效: {e}")))?;
+        main.navigate(url)
+            .map_err(|e| WmError::Other(format!("打开应用内登录页失败: {e}")))?;
+        Ok(return_url)
     }
 }
 
-/// 发起登录：申请 state、打开登录窗口、后台轮询 token。返回会话 id。
-pub async fn begin(app: &AppHandle, api: Arc<ApiClient>) -> WmResult<String> {
+/// 登录流程收尾：
+/// - 桌面端关闭登录窗口；
+/// - 移动端把主 WebView 切回应用（如果用户已经手动返回应用则不再跳转，避免打断页面）。
+fn finish_login_page(app: &AppHandle, label: &str, return_url: Option<&str>) {
+    #[cfg(desktop)]
+    {
+        let _ = return_url;
+        if let Some(w) = app.get_webview_window(label) {
+            let _ = w.close();
+        }
+    }
+    #[cfg(mobile)]
+    {
+        let _ = label;
+        if let Some(w) = app.get_webview_window("main") {
+            if let Ok(current) = w.url() {
+                if return_url.is_some_and(|t| current.as_str() == t) {
+                    return;
+                }
+            }
+            let target = return_url.unwrap_or("tauri://localhost");
+            if let Ok(url) = target.parse::<tauri::Url>() {
+                let _ = w.navigate(url);
+            }
+        }
+    }
+}
+
+/// 发起登录：申请 state、打开登录页、后台轮询 token。返回会话 id。
+pub async fn begin(app: &AppHandle, state: Arc<AppState>, api: Arc<ApiClient>) -> WmResult<String> {
     let (state_token, auth_url) = api.oauth_state().await?;
     let session_id = uuid::Uuid::new_v4().to_string();
 
@@ -143,24 +169,54 @@ pub async fn begin(app: &AppHandle, api: Arc<ApiClient>) -> WmResult<String> {
             state: state_token.clone(),
             created: Utc::now().timestamp(),
             done: false,
-            captured: None,
+            account: None,
+            return_url: None,
         },
     );
 
     let label = format!("{OAUTH_LABEL_PREFIX}{session_id}");
-    open_login_page(app, &auth_url, &label).await?;
+    match open_login_page(app, &auth_url, &label).await {
+        Ok(return_url) => {
+            caps()
+                .lock()
+                .unwrap()
+                .entry(session_id.clone())
+                .and_modify(|c| c.return_url = return_url);
+        }
+        Err(e) => {
+            caps().lock().unwrap().remove(&session_id);
+            return Err(e);
+        }
+    }
 
-    // 后台轮询 token
+    // 后台轮询 token；拿到后直接入库，移动端随后自动返回应用页面。
     let sid = session_id.clone();
-    #[cfg(desktop)]
     let app2 = app.clone();
+    let state2 = state.clone();
     tauri::async_runtime::spawn(async move {
+        let return_url = caps()
+            .lock()
+            .unwrap()
+            .get(&sid)
+            .and_then(|c| c.return_url.clone());
         for _ in 0..(OAUTH_TIMEOUT_SECONDS / 2) {
             tokio::time::sleep(Duration::from_millis(2000)).await;
+            {
+                let m = caps().lock().unwrap();
+                match m.get(&sid) {
+                    Some(c) if c.account.is_some() => return,
+                    Some(c) if c.done => return,
+                    None => return,
+                    _ => {}
+                }
+            }
             match api.oauth_token(&state_token).await {
                 Ok(Some(tok)) => {
                     // 拉账号信息
-                    let acc = api.oauth_account(&state_token, &tok.access, &tok.domain).await.unwrap_or_default();
+                    let acc = api
+                        .oauth_account(&state_token, &tok.access, &tok.domain)
+                        .await
+                        .unwrap_or_default();
                     let uid = acc
                         .get("uid")
                         .and_then(|v| v.as_str())
@@ -173,35 +229,67 @@ pub async fn begin(app: &AppHandle, api: Arc<ApiClient>) -> WmResult<String> {
                         .or_else(|| acc.get("displayName").and_then(|v| v.as_str()))
                         .unwrap_or("")
                         .to_string();
-                    let has_ent = acc.get("enterpriseId").and_then(|v| v.as_str()).map(|s| !s.is_empty()).unwrap_or(false)
-                        || acc.get("enterpriseName").and_then(|v| v.as_str()).map(|s| !s.is_empty()).unwrap_or(false);
+                    let has_ent = acc
+                        .get("enterpriseId")
+                        .and_then(|v| v.as_str())
+                        .map(|s| !s.is_empty())
+                        .unwrap_or(false)
+                        || acc
+                            .get("enterpriseName")
+                            .and_then(|v| v.as_str())
+                            .map(|s| !s.is_empty())
+                            .unwrap_or(false);
                     let etype = if has_ent { "enterprise" } else { "personal" }.to_string();
 
                     if uid.is_empty() {
                         // 拿到 token 但取不到 uid：视为失败，结束等待
-                        caps().lock().unwrap().entry(sid.clone()).and_modify(|c| c.done = true);
-                        #[cfg(desktop)]
-                        if let Some(w) = app2.get_webview_window(&label) {
-                            let _ = w.close();
-                        }
+                        caps()
+                            .lock()
+                            .unwrap()
+                            .entry(sid.clone())
+                            .and_modify(|c| c.done = true);
+                        finish_login_page(&app2, &label, return_url.as_deref());
                         return;
                     }
 
-                    caps().lock().unwrap().entry(sid.clone()).and_modify(|c| {
-                        c.captured = Some(Captured {
-                            access: tok.access.clone(),
-                            refresh: tok.refresh.clone(),
-                            domain: tok.domain.clone(),
-                            uid,
-                            nickname,
-                            etype,
-                            expires_at: tok.expires_at,
-                        });
-                    });
-                    #[cfg(desktop)]
-                    if let Some(w) = app2.get_webview_window(&label) {
-                        let _ = w.close();
+                    let tokens = AuthTokens {
+                        access_token: tok.access.clone(),
+                        refresh_token: tok.refresh.clone(),
+                        token_type: "Bearer".into(),
+                        expires_at: tok.expires_at,
+                        refresh_expires_at: None,
+                        scope: String::new(),
+                        domain: if tok.domain.is_empty() {
+                            "www.codebuddy.cn".into()
+                        } else {
+                            tok.domain.clone()
+                        },
+                        uid: uid.clone(),
+                    };
+                    match accounts::upsert_from_oauth(
+                        &state2.accounts,
+                        &uid,
+                        &nickname,
+                        &etype,
+                        tokens,
+                    ) {
+                        Ok(account) => {
+                            caps()
+                                .lock()
+                                .unwrap()
+                                .entry(sid.clone())
+                                .and_modify(|c| c.account = Some(account));
+                        }
+                        Err(e) => {
+                            tracing::warn!("账号入库失败: {e}");
+                            caps()
+                                .lock()
+                                .unwrap()
+                                .entry(sid.clone())
+                                .and_modify(|c| c.done = true);
+                        }
                     }
+                    finish_login_page(&app2, &label, return_url.as_deref());
                     return;
                 }
                 Ok(None) => continue,
@@ -209,52 +297,31 @@ pub async fn begin(app: &AppHandle, api: Arc<ApiClient>) -> WmResult<String> {
             }
         }
         // 超时
-        caps().lock().unwrap().entry(sid).and_modify(|c| c.done = true);
+        caps()
+            .lock()
+            .unwrap()
+            .entry(sid)
+            .and_modify(|c| c.done = true);
+        finish_login_page(&app2, &label, return_url.as_deref());
     });
 
     Ok(session_id)
 }
 
-/// 轮询登录结果。抓到后组装 token 并入库。
-pub async fn poll(state: &Arc<AppState>, session_id: &str) -> WmResult<PollOutcome> {
-    let captured = caps().lock().unwrap().get(session_id).and_then(|c| c.captured.as_ref().map(|cap| {
-        (
-            cap.access.clone(),
-            cap.refresh.clone(),
-            cap.domain.clone(),
-            cap.uid.clone(),
-            cap.nickname.clone(),
-            cap.etype.clone(),
-            cap.expires_at,
-        )
-    }));
-
-    if let Some((access, refresh, domain, uid, nickname, etype, expires_at)) = captured {
-        let tokens = AuthTokens {
-            access_token: access,
-            refresh_token: refresh,
-            token_type: "Bearer".into(),
-            expires_at,
-            refresh_expires_at: None,
-            scope: String::new(),
-            domain: if domain.is_empty() { "www.codebuddy.cn".into() } else { domain },
-            uid: uid.clone(),
-        };
-        let acc = accounts::upsert_from_oauth(&state.accounts, &uid, &nickname, &etype, tokens)?;
-        // 清理，避免重复入库
-        let mut m = caps().lock().unwrap();
-        if let Some(c) = m.get_mut(session_id) {
-            c.done = true;
-            c.captured = None;
-        }
+/// 轮询登录结果。后台任务完成入库后，这里把账号交给前端。
+pub async fn poll(_state: &Arc<AppState>, session_id: &str) -> WmResult<PollOutcome> {
+    let mut m = caps().lock().unwrap();
+    let Some(c) = m.get_mut(session_id) else {
+        return Ok(PollOutcome::Expired);
+    };
+    if let Some(acc) = c.account.take() {
+        c.done = true;
         return Ok(PollOutcome::Authorized(acc));
     }
-
-    let expired = {
-        let m = caps().lock().unwrap();
-        m.get(session_id)
-            .map(|c| c.done || Utc::now().timestamp() - c.created > OAUTH_TIMEOUT_SECONDS)
-            .unwrap_or(true)
-    };
-    Ok(if expired { PollOutcome::Expired } else { PollOutcome::Pending })
+    let expired = c.done || Utc::now().timestamp() - c.created > OAUTH_TIMEOUT_SECONDS;
+    Ok(if expired {
+        PollOutcome::Expired
+    } else {
+        PollOutcome::Pending
+    })
 }

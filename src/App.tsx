@@ -23,7 +23,6 @@ import {
 import { useStore } from "./store";
 import { isMobilePlatform } from "./platform";
 import logo from "./assets/logo.png";
-import wechatQr from "./assets/wechat-qr.jpg";
 import Accounts from "./pages/Accounts";
 import ProxySettings from "./pages/Proxy";
 import DataPage from "./pages/Data";
@@ -126,24 +125,8 @@ function SiderFooter({ isDark }: { isDark: boolean }) {
         userSelect: "text",
       }}
     >
-      <img
-        src={wechatQr}
-        alt="老马公众号二维码"
-        style={{
-          width: 104,
-          height: 104,
-          borderRadius: 8,
-          display: "block",
-          margin: "0 auto 6px",
-          background: "#fff",
-          padding: 4,
-        }}
-      />
-      <div style={{ fontSize: 12, color: sub, marginBottom: 8 }}>
-        扫一扫关注老马公众号
-      </div>
       <div style={{ fontSize: 12, color: sub, lineHeight: 1.7 }}>
-        <div>个人博客：www.majiabin.com</div>
+        <div>VX：sdqd6318</div>
       </div>
       <div
         style={{

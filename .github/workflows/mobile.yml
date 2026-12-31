@@ -162,28 +162,16 @@ jobs:
       - name: Init iOS project
         run: npx tauri ios init --ci
 
-      - name: Build unsigned .app
+      - name: Build unsigned IPA
         run: |
           set -euo pipefail
           export PATH="$HOME/.cargo/bin:$PATH"
-          PROJ=$(find src-tauri/gen/apple -maxdepth 1 -name "*.xcodeproj" | head -n1)
-          echo "Xcode project: $PROJ"
-          SCHEME=$(xcodebuild -list -json -project "$PROJ" | python3 -c "import json,sys; d=json.load(sys.stdin); print(d['project']['schemes'][0])")
-          echo "Scheme: $SCHEME"
-          xcodebuild -project "$PROJ" -scheme "$SCHEME" -configuration Release -sdk iphoneos \
-            -destination 'generic/platform=iOS' -derivedDataPath build/ios \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" DEVELOPMENT_TEAM="" \
-            build
-
-      - name: Package unsigned IPA
-        run: |
-          set -euo pipefail
-          APP=$(find build/ios/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" | head -n1)
-          echo "App: $APP"
-          rm -rf Payload dist
-          mkdir -p Payload dist
-          cp -R "$APP" Payload/
-          zip -qry "dist/WorkMami-unsigned.ipa" Payload
+          npx tauri ios build --no-sign --target aarch64 --ci
+          IPA=$(find src-tauri/gen/apple -name "*.ipa" | head -n1)
+          echo "IPA: $IPA"
+          test -n "$IPA"
+          mkdir -p dist
+          cp "$IPA" dist/WorkMami-unsigned.ipa
           ls -lh dist/
 
       - name: Upload IPA artifact

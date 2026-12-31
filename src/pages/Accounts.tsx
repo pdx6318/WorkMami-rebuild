@@ -114,8 +114,11 @@ export default function Accounts() {
   }, [oauthSession, oauthStatus, reloadAccounts]);
 
   const startOAuth = async () => {
-    setOauthOpen(true);
-    setOauthStatus("pending");
+    // 移动端不弹窗：后端会直接把应用内页面切到登录页，弹窗只会闪一下
+    if (!mobile) {
+      setOauthOpen(true);
+      setOauthStatus("pending");
+    }
     setOauthSession("");
     try {
       const res = await api.oauthBegin();
@@ -180,7 +183,7 @@ export default function Accounts() {
         message="账号通过网页授权添加"
         description={
           mobile
-            ? "点击「网页授权添加账号」会用系统浏览器打开 WorkBuddy 登录页，登录后返回本应用，自动抓取凭证入库。授权后即可刷新积分、签到、派猫猫旅行。"
+            ? "点击「网页授权添加账号」会在应用内打开 WorkBuddy 登录页（含登录二维码），扫码或手机号登录后自动返回本应用并抓取凭证入库。授权后即可刷新积分、签到、派猫猫旅行。"
             : "点击「网页授权添加账号」会弹出一个 WorkBuddy 登录窗口，登录后自动抓取凭证入库。授权后即可刷新积分、签到、派猫猫旅行并接入本地反代。"
         }
       />
@@ -253,10 +256,10 @@ export default function Accounts() {
           <Alert
             type="info"
             showIcon
-            message={mobile ? "请在系统浏览器中完成登录" : "请在弹出的登录窗口中完成登录"}
+            message={mobile ? "请在应用内登录页完成登录" : "请在弹出的登录窗口中完成登录"}
             description={
               mobile
-                ? "已用系统浏览器打开 WorkBuddy 授权页，请使用微信扫码或手机号登录。登录成功后返回本应用，会自动抓取凭证并入库，无需其他操作。"
+                ? "已在本应用内打开 WorkBuddy 登录页，请使用微信扫码或手机号登录。登录成功后会自动抓取凭证并入库，无需其他操作。"
                 : "已为你打开 WorkBuddy 登录窗口，请使用微信扫码或手机号登录。登录成功后 WorkMami 会自动抓取凭证并入库，无需其他操作。"
             }
           />

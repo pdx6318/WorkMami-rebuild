@@ -278,6 +278,10 @@ export default function Settings() {
             <Text type="secondary">平台：</Text>
             <Text>{info?.platform ?? "-"}</Text>
           </div>
+          <div>
+            <Text type="secondary">版权/联系：</Text>
+            <Text>VX sdqd6318</Text>
+          </div>
           {!mobile && (
             <div>
               <Text type="secondary">WorkBuddy 目录：</Text>
