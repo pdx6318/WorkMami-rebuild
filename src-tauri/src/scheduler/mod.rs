@@ -283,14 +283,36 @@ pub async fn start(app: AppHandle, state: Arc<AppState>) -> WmResult<JobSchedule
             let st = st.clone();
             let handle = handle.clone();
             Box::pin(async move {
-                travel_tick(handle, st).await;
+                travel_tick(handle, st, false).await;
             })
         })?;
         sched.add(job).await?;
     }
 
     sched.start().await?;
+
+    // 每次打开应用：有已登录账号时立即自动签到 + 放猫/收猫，不必等定时任务到点。
+    // 已签到、已放猫、已领奖、今日已达上限都会在内部自动跳过。
+    let st = state.clone();
+    let handle = app.clone();
+    tauri::async_runtime::spawn(async move {
+        startup_auto(handle, st).await;
+    });
+
     Ok(sched)
+}
+
+/// 启动时自动任务：有已启用且已登录（有本地凭证）的账号时才执行。
+pub async fn startup_auto(app: AppHandle, state: Arc<AppState>) {
+    let enabled = state.accounts.enabled_accounts();
+    if !enabled.iter().any(|a| accounts::load_token(&a.uid).is_some()) {
+        return;
+    }
+    let results = checkin_all(state.clone()).await;
+    if results.iter().any(|r| r.ok && !r.already) {
+        let _ = refresh_quota(state.clone(), None).await;
+    }
+    travel_tick(app, state, true).await;
 }
 
 fn parse_hm(s: &str) -> (u32, u32) {
@@ -306,7 +328,7 @@ fn parse_hm(s: &str) -> (u32, u32) {
 /// - traveling → 记录到 seen_traveling（用于区分在线到点 vs 离线到点）
 /// 当日熔断：连续 3 次确认“所有账号都 idle+今日已达上限”后，将今日标记为完成，
 /// 之后当日不再调用任何官方接口（避免高频轮询触发账号风控）；次日自动恢复。
-async fn travel_tick(app: AppHandle, state: Arc<AppState>) {
+async fn travel_tick(app: AppHandle, state: Arc<AppState>, force: bool) {
     let today = Local::now().format("%Y-%m-%d").to_string();
     // 熔断早退：今日已确认全部账号达上限，直接返回，不发起任何官方请求。
     if *state.travel_done_date.lock().unwrap() == today {
@@ -322,6 +344,8 @@ async fn travel_tick(app: AppHandle, state: Arc<AppState>) {
     }
 
     let auto_enabled = state.settings.read().unwrap().travel.auto_enabled;
+    // 启动时的自动任务不受「自动托管」开关限制；定时巡检仍尊重开关。
+    let can_depart = auto_enabled || force;
     let policy = state.settings.read().unwrap().travel.location_policy.clone();
     let mut actions: Vec<serde_json::Value> = Vec::new();
     // 本轮是否“所有已查账号都今日完工”（idle+达上限）；任何 traveling/arrived/可派发/查询失败都会置 false。
@@ -378,7 +402,7 @@ async fn travel_tick(app: AppHandle, state: Arc<AppState>) {
                 state.travel_seen_traveling.lock().unwrap().insert(acc.uid.clone());
                 actions.push(serde_json::json!({"uid": acc.uid, "action": "none", "state": "traveling"}));
             }
-            "idle" if auto_enabled && !locations.is_empty() => {
+            "idle" if can_depart && !locations.is_empty() => {
                 if status.daily_limit_reached {
                     // 服务端判定今日旅行次数已用完：此账号今日完工（保持 all_done 不变）。
                     actions.push(serde_json::json!({"uid": acc.uid, "action": "skip_daily_limit"}));
@@ -436,6 +460,7 @@ async fn travel_tick(app: AppHandle, state: Arc<AppState>) {
     let marker = serde_json::json!({
         "fired_at_local": Local::now().format("%Y-%m-%d %H:%M:%S").to_string(),
         "auto_enabled": auto_enabled,
+        "forced": force,
         "policy": policy,
         "locations": locations.len(),
         "all_done": any_queried && all_done,
