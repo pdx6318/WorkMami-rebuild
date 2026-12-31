@@ -51,7 +51,7 @@ textarea,
 }
 
 .wm-page {
-  padding: 20px 24px;
+  padding: 20px 24px 108px;
   overflow-y: auto;
   height: 100%;
   box-sizing: border-box;
@@ -110,7 +110,7 @@ textarea,
 
   .wm-page {
     padding: 12px;
-    padding-bottom: calc(20px + env(safe-area-inset-bottom));
+    padding-bottom: calc(104px + env(safe-area-inset-bottom));
   }
 
   .wm-toolbar {
@@ -185,40 +185,175 @@ textarea,
 }
 
 
-/* ---------- 底部按钮导航 ---------- */
-.wm-bottom-nav {
+/* ---------- 悬浮磨砂玻璃底部导航 ---------- */
+.wm-nav-wrap {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 20;
+  padding: 26px 18px calc(12px + env(safe-area-inset-bottom));
+  box-sizing: border-box;
+  pointer-events: none;
+}
+
+.wm-glass-nav {
+  position: relative;
   display: flex;
   align-items: stretch;
+  padding: 6px;
+  border-radius: 999px;
+  overflow: hidden;
+  pointer-events: auto;
+  isolation: isolate;
+  -webkit-backdrop-filter: blur(26px) saturate(180%);
+  backdrop-filter: blur(26px) saturate(180%);
+  transition: background 0.35s ease, border-color 0.35s ease,
+    box-shadow 0.35s ease;
+}
+
+.wm-glass-nav.glass-light {
+  background: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.74),
+    rgba(255, 255, 255, 0.42)
+  );
+  border: 1px solid rgba(255, 255, 255, 0.78);
+  box-shadow: 0 12px 34px rgba(60, 40, 130, 0.18),
+    0 1px 2px rgba(60, 40, 130, 0.12),
+    inset 0 1px 1px rgba(255, 255, 255, 0.95),
+    inset 0 -1px 1px rgba(255, 255, 255, 0.35);
+}
+
+.wm-glass-nav.glass-dark {
+  background: linear-gradient(
+    145deg,
+    rgba(46, 42, 66, 0.62),
+    rgba(22, 20, 32, 0.5)
+  );
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.6),
+    0 1px 2px rgba(0, 0, 0, 0.4),
+    inset 0 1px 1px rgba(255, 255, 255, 0.14);
+}
+
+/* 滑动高亮胶囊：宽度按按钮等分，随选中项平滑滑动 */
+.wm-glass-indicator {
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  left: 6px;
+  width: calc((100% - 12px) / 3);
+  z-index: 0;
+  border-radius: 999px;
+  overflow: hidden;
+  pointer-events: none;
+  transition: transform 0.45s cubic-bezier(0.34, 1.35, 0.64, 1),
+    background 0.35s ease, box-shadow 0.35s ease;
+}
+
+.glass-light .wm-glass-indicator {
+  background: linear-gradient(
+    135deg,
+    rgba(109, 40, 217, 0.96),
+    rgba(147, 51, 234, 0.88) 55%,
+    rgba(192, 132, 252, 0.94)
+  );
+  box-shadow: 0 6px 18px rgba(124, 58, 237, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.4);
+}
+
+.glass-dark .wm-glass-indicator {
+  background: linear-gradient(
+    135deg,
+    rgba(109, 40, 217, 0.9),
+    rgba(139, 92, 246, 0.78) 55%,
+    rgba(192, 132, 252, 0.86)
+  );
+  box-shadow: 0 6px 20px rgba(139, 92, 246, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+
+/* 胶囊上的流光扫过动画 */
+.wm-glass-indicator::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(
+    110deg,
+    transparent 32%,
+    rgba(255, 255, 255, 0.35) 50%,
+    transparent 68%
+  );
+  background-size: 220% 100%;
+  animation: wm-glass-sheen 3.2s ease-in-out infinite;
+}
+
+@keyframes wm-glass-sheen {
+  0% {
+    background-position: 170% 0;
+  }
+  60%,
+  100% {
+    background-position: -70% 0;
+  }
 }
 
 .wm-nav-btn {
+  position: relative;
+  z-index: 1;
   flex: 1;
-  height: 56px;
+  height: 52px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 4px;
+  gap: 3px;
   border: 0;
   background: transparent;
   cursor: pointer;
   padding: 0;
-  font-size: 12px;
-  color: #8c8c8c;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: #6b6478;
   -webkit-tap-highlight-color: transparent;
-  transition: color 0.15s ease;
+  transition: color 0.25s ease, transform 0.18s ease;
+}
+
+.glass-dark .wm-nav-btn {
+  color: #b8b3c9;
 }
 
 .wm-nav-btn .wm-nav-icon {
+  display: inline-flex;
   font-size: 20px;
   line-height: 1;
+  transition: transform 0.38s cubic-bezier(0.34, 1.56, 0.64, 1),
+    filter 0.3s ease;
 }
 
 .wm-nav-btn.active {
-  color: #7c3aed;
+  color: #fff;
   font-weight: 600;
 }
 
+.wm-nav-btn.active .wm-nav-icon {
+  transform: translateY(-2px) scale(1.14);
+  filter: drop-shadow(0 0 8px rgba(255, 255, 255, 0.55));
+}
+
 .wm-nav-btn:active {
-  opacity: 0.6;
+  transform: scale(0.93);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wm-glass-indicator,
+  .wm-nav-btn,
+  .wm-nav-btn .wm-nav-icon {
+    transition: none;
+  }
+  .wm-glass-indicator::after {
+    animation: none;
+  }
 }

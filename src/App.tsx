@@ -79,7 +79,7 @@ export default function App() {
 
   return (
     <ConfigProvider locale={zhCN} theme={theme}>
-      <Layout style={{ height: "100vh" }}>
+      <Layout style={{ height: "100vh", position: "relative" }}>
         <Header
           style={{
             background: isDark ? "#141414" : "#fff",
@@ -152,14 +152,22 @@ export default function App() {
           {pages}
         </Content>
         <div
+          className="wm-nav-wrap"
           style={{
-            flexShrink: 0,
-            background: isDark ? "#141414" : "#fff",
-            borderTop: `1px solid ${isDark ? "#303030" : "#f0f0f0"}`,
-            paddingBottom: "env(safe-area-inset-bottom)",
+            background: `linear-gradient(to top, ${
+              isDark ? "rgba(0,0,0,0.92)" : "rgba(245,245,245,0.92)"
+            } 38%, transparent)`,
           }}
         >
-          <nav className="wm-bottom-nav">
+          <nav className={`wm-glass-nav ${isDark ? "glass-dark" : "glass-light"}`}>
+            <span
+              className="wm-glass-indicator"
+              style={{
+                transform: `translateX(${
+                  Math.max(0, MENU.findIndex((m) => m.key === active)) * 100
+                }%)`,
+              }}
+            />
             {MENU.map((m) => {
               const on = active === m.key;
               return (
@@ -175,17 +183,6 @@ export default function App() {
               );
             })}
           </nav>
-          <div
-            style={{
-              textAlign: "center",
-              fontSize: 10,
-              lineHeight: "18px",
-              paddingBottom: 4,
-              color: isDark ? "#6a6a6a" : "#999",
-            }}
-          >
-            VX：sdqd6318 · 基于 WorkMami 开源项目改版 · 仅供个人学习研究
-          </div>
         </div>
       </Layout>
     </ConfigProvider>

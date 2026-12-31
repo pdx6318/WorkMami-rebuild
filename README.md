@@ -12,7 +12,7 @@ macOS（Apple 芯片 / Intel）&nbsp;·&nbsp; Windows&nbsp;·&nbsp; Android&nbsp
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-pink.svg)](./LICENSE)
 ![Platform](https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Android%20%7C%20iOS-lightgrey)
-![Version](https://img.shields.io/badge/version-v0.2.3-ec4899)
+![Version](https://img.shields.io/badge/version-v0.2.4-ec4899)
 
 </div>
 
@@ -53,13 +53,13 @@ WorkMami 把散落在多个 WorkBuddy 账号里的额度、任务和签到，收
 
 | 文件 | 平台 | 说明 |
 | --- | --- | --- |
-| `WorkMami-<版本>-arm64-v8a.apk` / `WorkMami-<版本>-armeabi-v7a.apk` | Android 7.0+（minSdk 24） | 可安装 APK（如 `WorkMami-0.2.3-arm64-v8a.apk`） |
-| `WorkMami-<版本>-unsigned.ipa` | iOS 14+ | **未签名**，需用 AltStore / Sideloadly / 全能签等工具自签后安装（如 `WorkMami-0.2.3-unsigned.ipa`） |
+| `WorkMami-<版本>-arm64-v8a.apk` / `WorkMami-<版本>-armeabi-v7a.apk` | Android 7.0+（minSdk 24） | 可安装 APK（如 `WorkMami-0.2.4-arm64-v8a.apk`） |
+| `WorkMami-<版本>-unsigned.ipa` | iOS 14+ | **未签名**，需用 AltStore / Sideloadly / 全能签等工具自签后安装（如 `WorkMami-0.2.4-unsigned.ipa`） |
 
 移动端能力说明：
 
 - **可用**：应用内网页授权登录（登录页内直接显示微信扫码二维码，也支持手机号 / QQ / 邮箱，页面右下角有「返回应用」按钮）、积分刷新、签到中心、猫猫旅行托管、积分清单。
-- **界面布局**：底部三个按钮切换「账号管理 / 签到中心 / 猫猫旅行」，顶部为品牌与浅色/暗色/跟随系统切换；代理设置、数据管理、Token 看板、设置页与开机自启入口已从应用内移除。
+- **界面布局**：底部悬浮磨砂玻璃胶囊导航，三个按钮切换「账号管理 / 签到中心 / 猫猫旅行」，选中项有滑动高亮胶囊与流光动效；顶部为品牌与浅色/暗色/跟随系统切换；代理设置、数据管理、Token 看板、设置页与开机自启入口已从应用内移除，底部不再显示版权小字。
 - **启动自动任务**：每次打开应用且存在已登录账号时，自动执行一次签到与猫猫旅行托管（已签到的账号自动跳过；猫猫到站自动收猫领奖、在家的自动放猫，已在旅行中或今日已达上限则自动跳过）。
 - **凭证存储**：移动端保存在应用私有沙盒目录（AES-256-GCM 加密），卸载应用即清除。
 
