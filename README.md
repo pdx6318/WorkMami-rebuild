@@ -8,10 +8,10 @@
 
 多账号管理 · 本地反代 · 批量签到 · 猫猫旅行托管 · Token 看板
 
-macOS（Apple 芯片 / Intel）&nbsp;·&nbsp; Windows
+macOS（Apple 芯片 / Intel）&nbsp;·&nbsp; Windows&nbsp;·&nbsp; Android&nbsp;·&nbsp; iOS（未签名 IPA）
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-pink.svg)](./LICENSE)
-![Platform](https://img.shields.io/badge/platform-macOS%20%7C%20Windows-lightgrey)
+![Platform](https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Android%20%7C%20iOS-lightgrey)
 ![Version](https://img.shields.io/badge/version-v0.1.0-ec4899)
 
 </div>
@@ -47,6 +47,21 @@ WorkMami 把散落在多个 WorkBuddy 账号里的额度、任务和签到，收
 
 > 不确定 Mac 芯片？点左上角  → "关于本机"：显示 **M 开头**选 Apple 芯片版，显示 **Intel** 选 Intel 版。
 
+### 移动端（Android / iOS）
+
+移动端由 GitHub Actions 自动构建（`.github/workflows/mobile.yml`）：推送 `main` 或在 Actions 页面手动触发后，产物会上传到 Release 的 `mobile-latest` 标签下：
+
+| 文件 | 平台 | 说明 |
+| --- | --- | --- |
+| `WorkMami-arm64-release.apk` / `WorkMami-armv7-release.apk` | Android 7.0+（minSdk 24） | 可安装 APK |
+| `WorkMami-unsigned.ipa` | iOS 14+ | **未签名**，需用 AltStore / Sideloadly / 全能签等工具自签后安装 |
+
+移动端能力说明：
+
+- **可用**：网页授权登录（调用系统浏览器完成授权）、积分刷新、签到中心、猫猫旅行托管、Token 看板、积分清单。
+- **桌面专属**：系统托盘、开机自启、数据目录切换、扫描本机 WorkBuddy 数据（移动端没有桌面客户端数据）。
+- **凭证存储**：移动端保存在应用私有沙盒目录（AES-256-GCM 加密），卸载应用即清除。
+
 ## 安装注意事项
 
 ### macOS
@@ -72,8 +87,8 @@ WorkMami 把散落在多个 WorkBuddy 账号里的额度、任务和签到，收
 ## 隐私与数据
 
 - 完全本地运行，**不上传任何数据**。
-- 账号凭证以 **AES-GCM 加密**保存在本机数据目录，并配合系统钥匙串（macOS Keychain / Windows 凭据管理器）。
-- 数据目录：macOS `~/Library/Application Support/WorkMami`，Windows `%APPDATA%\WorkMami`。
+- 账号凭证以 **AES-GCM 加密**保存在本机数据目录（桌面端配合系统钥匙串；移动端存于应用私有沙盒目录）。
+- 数据目录：macOS `~/Library/Application Support/WorkMami`，Windows `%APPDATA%\WorkMami`，Android / iOS 为应用私有数据目录。
 - 分发出去的安装包是一个**空白的全新程序**，绝不包含任何人的账号数据。
 
 ## 开发与构建

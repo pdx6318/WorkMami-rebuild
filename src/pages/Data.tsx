@@ -32,6 +32,7 @@ import {
 } from "@ant-design/icons";
 import { api, errText } from "../api";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
+import { isMobilePlatform } from "../platform";
 import { useStore } from "../store";
 import type { DataItem } from "../types";
 
@@ -56,6 +57,7 @@ function fmtDate(ms: number): string {
 export default function DataPage() {
   const info = useStore((s) => s.info);
   const accounts = useStore((s) => s.accounts);
+  const mobile = isMobilePlatform(info?.platform);
   const [uids, setUids] = useState<string[]>([]);
   const [uid, setUid] = useState<string>("");
   const [cat, setCat] = useState("sessions");
@@ -139,8 +141,17 @@ export default function DataPage() {
     }
   };
 
-  // 导出：直接弹原生目录选择器，选完即导出
+  // 导出：桌面端弹原生目录选择器；移动端没有目录选择能力，直接导出到应用私有 exports 目录。
   const doExport = async (item: DataItem) => {
+    if (mobile) {
+      try {
+        const p = await api.dataExport(item, defaultExportDir);
+        message.success(`已导出到 ${p}`);
+      } catch (e) {
+        message.error(errText(e));
+      }
+      return;
+    }
     const dir = await openDialog({
       directory: true,
       defaultPath: defaultExportDir,
@@ -342,6 +353,7 @@ export default function DataPage() {
               size="small"
               loading={loading}
               dataSource={items}
+              scroll={{ x: "max-content" }}
               columns={columns}
               rowSelection={{
                 selectedRowKeys: selected.map((s) => s.id + s.path),
@@ -388,15 +400,19 @@ export default function DataPage() {
           onChange={(e) => setBackupLabel(e.target.value)}
         />
         <div style={{ marginTop: 12 }}>
-          <span style={{ display: "block", marginBottom: 4 }}>保存位置（不选则存入 WorkMami 备份目录）：</span>
-          <Space.Compact style={{ width: "100%" }}>
-            <Input
-              readOnly
-              placeholder="默认：WorkMami/Backups"
-              value={backupDest}
-            />
-            <Button onClick={pickBackupDir}>浏览…</Button>
-          </Space.Compact>
+          <span style={{ display: "block", marginBottom: 4 }}>
+            {mobile ? "保存位置：应用私有备份目录（WorkMami/Backups）" : "保存位置（不选则存入 WorkMami 备份目录）："}
+          </span>
+          {!mobile && (
+            <Space.Compact style={{ width: "100%" }}>
+              <Input
+                readOnly
+                placeholder="默认：WorkMami/Backups"
+                value={backupDest}
+              />
+              <Button onClick={pickBackupDir}>浏览…</Button>
+            </Space.Compact>
+          )}
         </div>
       </Modal>
 

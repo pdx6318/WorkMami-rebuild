@@ -1,16 +1,13 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "WorkMami 默认权限集",
+  "description": "WorkMami 默认权限集（桌面端与移动端共用；自启动改由 Rust 命令提供，不再需要 autostart 插件权限）",
   "windows": ["main"],
   "permissions": [
     "core:default",
     "shell:allow-open",
     "opener:default",
     "notification:default",
-    "dialog:allow-open",
-    "autostart:allow-enable",
-    "autostart:allow-disable",
-    "autostart:allow-is-enabled"
+    "dialog:allow-open"
   ]
 }

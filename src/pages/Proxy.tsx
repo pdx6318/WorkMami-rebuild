@@ -198,7 +198,7 @@ export default function Proxy() {
               </Divider>
 
               <Row gutter={12}>
-                <Col span={12}>
+                <Col xs={24} sm={12}>
                   <Form.Item name="strategy" label="调度策略">
                     <Select
                       options={[
@@ -209,7 +209,7 @@ export default function Proxy() {
                     />
                   </Form.Item>
                 </Col>
-                <Col span={12}>
+                <Col xs={24} sm={12}>
                   <Form.Item label="默认模型" tooltip="实时拉取 WorkBuddy 内置模型，上新后点右侧刷新即可看到">
                     <Space.Compact style={{ width: "100%" }}>
                       <Form.Item name="defaultModel" noStyle>
@@ -241,7 +241,7 @@ export default function Proxy() {
                     </div>
                   )}
                 </Col>
-                <Col span={12}>
+                <Col xs={24} sm={12}>
                   <Form.Item
                     name="contextWindow"
                     label="上下文窗口(tokens)"
@@ -254,7 +254,7 @@ export default function Proxy() {
                     <InputNumber style={{ width: "100%" }} min={1000} step={1000} />
                   </Form.Item>
                 </Col>
-                <Col span={12}>
+                <Col xs={24} sm={12}>
                   <Form.Item name="reasoningEffort" label="默认思考强度">
                     <Select
                       options={[
@@ -266,12 +266,12 @@ export default function Proxy() {
                     />
                   </Form.Item>
                 </Col>
-                <Col span={12}>
+                <Col xs={24} sm={12}>
                   <Form.Item name="stickyTtlMin" label="会话粘性窗口(分钟)">
                     <InputNumber style={{ width: "100%" }} min={0} />
                   </Form.Item>
                 </Col>
-                <Col span={12}>
+                <Col xs={24} sm={12}>
                   <Form.Item name="maxRetries" label="Failover 最大换号数">
                     <InputNumber style={{ width: "100%" }} min={1} max={10} />
                   </Form.Item>

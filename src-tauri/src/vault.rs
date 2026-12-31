@@ -33,16 +33,22 @@ fn derive_key() -> [u8; 32] {
     okm
 }
 
-/// 机器指纹：username + hostname，取 SHA-256。
+/// 机器指纹：桌面端为 username + hostname 的 SHA-256；
+/// 移动端应用沙盒已做进程级隔离，使用固定标识派生密钥（配合硬编码主密钥）。
 fn machine_fingerprint() -> [u8; 32] {
-    let user = std::env::var("USER")
-        .or_else(|_| std::env::var("USERNAME"))
-        .unwrap_or_default();
-    let host = hostname::get()
-        .map(|h| h.to_string_lossy().to_string())
-        .unwrap_or_default();
-    let input = format!("{user}@{host}");
     use sha2::Digest;
+    #[cfg(desktop)]
+    let input = {
+        let user = std::env::var("USER")
+            .or_else(|_| std::env::var("USERNAME"))
+            .unwrap_or_default();
+        let host = hostname::get()
+            .map(|h| h.to_string_lossy().to_string())
+            .unwrap_or_default();
+        format!("{user}@{host}")
+    };
+    #[cfg(mobile)]
+    let input = "workmami-mobile".to_string();
     let digest = sha2::Sha256::digest(input.as_bytes());
     let mut out = [0u8; 32];
     out.copy_from_slice(&digest);
@@ -125,7 +131,8 @@ pub fn delete_token(uid: &str) -> WmResult<()> {
     save_all(&map)
 }
 
-/// 从旧钥匙串迁移到 vault（一次性，迁移后旧条目删除）。
+/// 从旧钥匙串迁移到 vault（一次性，迁移后旧条目删除）。仅桌面端存在钥匙串历史数据。
+#[cfg(desktop)]
 pub fn migrate_from_keyring(service: &str, uids: &[String]) {
     for uid in uids {
         // 如果 vault 中已有则跳过
@@ -147,3 +154,7 @@ pub fn migrate_from_keyring(service: &str, uids: &[String]) {
         }
     }
 }
+
+/// 移动端空实现：保持调用点无需 cfg。
+#[cfg(mobile)]
+pub fn migrate_from_keyring(_service: &str, _uids: &[String]) {}

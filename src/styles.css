@@ -63,3 +63,86 @@ body {
   max-height: 60vh;
   overflow: auto;
 }
+
+/* ---------- 移动端适配（Android / iOS 及窄窗口） ---------- */
+@media (max-width: 768px) {
+  body {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .wm-page {
+    padding: 12px;
+    padding-bottom: calc(20px + env(safe-area-inset-bottom));
+  }
+
+  .wm-toolbar {
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+
+  .wm-toolbar > .ant-btn {
+    flex: 1 1 calc(50% - 4px);
+  }
+
+  .wm-toolbar > span {
+    flex-basis: 100%;
+    margin-left: 0 !important;
+    font-size: 12px;
+  }
+
+  /* 卡片头部换行，避免右侧操作区把标题挤没 */
+  .ant-card-head-wrapper {
+    flex-wrap: wrap;
+    row-gap: 8px;
+  }
+
+  .ant-card-head {
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+
+  .ant-card-extra {
+    margin-left: 0;
+    width: 100%;
+  }
+
+  .ant-card-extra .ant-space {
+    flex-wrap: wrap;
+    row-gap: 8px;
+  }
+
+  .ant-modal {
+    max-width: calc(100vw - 16px) !important;
+    margin: 8px auto !important;
+  }
+
+  .ant-drawer-content-wrapper {
+    max-width: 100vw;
+  }
+
+  .ant-table-wrapper {
+    overflow-x: auto;
+  }
+
+  .ant-statistic-content {
+    font-size: 18px;
+  }
+
+  /* iOS 上输入框字号 < 16px 聚焦会自动放大页面，统一提到 16px */
+  .ant-input,
+  .ant-input-number-input,
+  .ant-select-selection-search-input,
+  textarea {
+    font-size: 16px !important;
+  }
+
+  /* 触控目标不小于 40px */
+  .ant-btn-sm {
+    min-height: 32px;
+  }
+
+  .ant-switch {
+    min-width: 40px;
+  }
+}
+

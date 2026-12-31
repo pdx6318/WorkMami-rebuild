@@ -7,15 +7,26 @@ use std::path::{Path, PathBuf};
 
 use once_cell::sync::OnceCell;
 use serde::{Deserialize, Serialize};
+#[cfg(mobile)]
+use tauri::Manager;
 
 use crate::error::WmResult;
 
-/// 当前平台标识，前端展示用。
+/// 移动端应用私有数据根目录（Android: /data/user/0/<pkg>/files 等；iOS: App 沙盒）。
+/// 由 `init_paths` 在启动时通过 Tauri 的 PathResolver 注入。
+#[cfg(mobile)]
+static MOBILE_BASE: OnceCell<PathBuf> = OnceCell::new();
+
+/// 当前平台标识，前端展示与移动端布局判定用。
 pub fn platform_name() -> &'static str {
     if cfg!(target_os = "macos") {
         "macos"
     } else if cfg!(target_os = "windows") {
         "windows"
+    } else if cfg!(target_os = "android") {
+        "android"
+    } else if cfg!(target_os = "ios") {
+        "ios"
     } else if cfg!(target_os = "linux") {
         "linux"
     } else {
@@ -65,16 +76,39 @@ static WM_PATHS: OnceCell<WorkmamiPaths> = OnceCell::new();
 static WB_PATHS: OnceCell<WorkbuddyPaths> = OnceCell::new();
 
 fn app_support_base() -> PathBuf {
+    // 移动端：Tauri PathResolver 提供的应用私有数据目录（沙盒内，可写）。
+    #[cfg(mobile)]
+    if let Some(p) = MOBILE_BASE.get() {
+        return p.clone();
+    }
     // macOS: ~/Library/Application Support  Windows: %APPDATA%  Linux: ~/.local/share
     dirs::data_dir().unwrap_or_else(|| PathBuf::from("."))
 }
 
 fn home_dir() -> PathBuf {
+    // 移动端不存在 .workbuddy 桌面客户端目录，统一收敛到应用私有目录下的空目录，
+    // 避免 dirs::home_dir() 返回 None 后落到不可写的当前目录。
+    #[cfg(mobile)]
+    if let Some(p) = MOBILE_BASE.get() {
+        return p.clone();
+    }
     dirs::home_dir().unwrap_or_else(|| PathBuf::from("."))
 }
 
 /// 初始化并缓存全部路径。应用启动时调用一次。
-pub fn init_paths() {
+/// 桌面端沿用系统数据目录；移动端使用 Tauri 提供的应用私有目录。
+pub fn init_paths(app: &tauri::AppHandle) {
+    #[cfg(mobile)]
+    {
+        // Android 上应用私有 files 目录；iOS 上为沙盒 Application Support 目录。
+        if let Ok(dir) = app.path().app_data_dir() {
+            let _ = MOBILE_BASE.set(dir);
+        }
+    }
+    #[cfg(desktop)]
+    {
+        let _ = app;
+    }
     let _ = workmami_paths();
     let _ = workbuddy_paths();
 }
@@ -121,13 +155,24 @@ pub fn current_root() -> PathBuf {
 
 /// 写入自定义数据目录（None 表示恢复默认），下次启动生效。
 pub fn set_data_dir(dir: Option<&Path>) -> WmResult<()> {
-    let file = bootstrap_file();
-    if let Some(parent) = file.parent() {
-        std::fs::create_dir_all(parent)?;
+    // 移动端应用沙盒不允许任意选择目录，固定使用应用私有目录。
+    #[cfg(mobile)]
+    {
+        let _ = dir;
+        Err(crate::error::WmError::Config(
+            "移动端不支持自定义数据目录".into(),
+        ))
     }
-    let boot = Bootstrap { data_dir: dir.map(|p| p.to_string_lossy().to_string()) };
-    std::fs::write(&file, serde_json::to_vec_pretty(&boot)?)?;
-    Ok(())
+    #[cfg(desktop)]
+    {
+        let file = bootstrap_file();
+        if let Some(parent) = file.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+        let boot = Bootstrap { data_dir: dir.map(|p| p.to_string_lossy().to_string()) };
+        std::fs::write(&file, serde_json::to_vec_pretty(&boot)?)?;
+        Ok(())
+    }
 }
 
 /// 递归复制目录：只复制目标侧不存在的文件，不覆盖、不删除，返回复制的字节数。

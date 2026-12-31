@@ -75,6 +75,14 @@ pub fn storage_info() -> Value {
 /// 设置数据存储目录：可选迁移现有数据，写入引导配置后由前端触发重启生效。
 #[tauri::command]
 pub fn set_storage_dir(dir: Option<String>, migrate: bool) -> R<Value> {
+    // 移动端应用沙盒不允许任意选择目录，固定使用应用私有目录。
+    #[cfg(mobile)]
+    {
+        let _ = (dir, migrate);
+        Err(WmError::Config("移动端不支持自定义数据目录".into()))
+    }
+    #[cfg(desktop)]
+    {
     let target = match dir.as_deref().map(str::trim) {
         Some(d) if !d.is_empty() => PathBuf::from(d),
         _ => crate::platform::default_root(),
@@ -111,6 +119,7 @@ pub fn set_storage_dir(dir: Option<String>, migrate: bool) -> R<Value> {
         "target": target.to_string_lossy(),
         "copiedBytes": copied,
     }))
+    }
 }
 
 #[tauri::command]
@@ -119,9 +128,56 @@ pub fn set_minimize_to_tray(state: State<'_, Arc<AppState>>, enabled: bool) -> R
     state.save_settings()
 }
 
+// ---------- 开机自启（仅桌面端，走 Rust 侧插件 API，移动端恒为不支持） ----------
+#[tauri::command]
+pub fn autostart_status(app: AppHandle) -> R<bool> {
+    #[cfg(desktop)]
+    {
+        use tauri_plugin_autostart::ManagerExt;
+        Ok(app.autolaunch().is_enabled().unwrap_or(false))
+    }
+    #[cfg(mobile)]
+    {
+        let _ = &app;
+        Ok(false)
+    }
+}
+
+#[tauri::command]
+pub fn set_autostart(app: AppHandle, enabled: bool) -> R<()> {
+    #[cfg(desktop)]
+    {
+        use tauri_plugin_autostart::ManagerExt;
+        let launcher = app.autolaunch();
+        if enabled {
+            launcher
+                .enable()
+                .map_err(|e| WmError::Other(format!("开启开机自启失败: {e}")))?;
+        } else {
+            launcher
+                .disable()
+                .map_err(|e| WmError::Other(format!("关闭开机自启失败: {e}")))?;
+        }
+        Ok(())
+    }
+    #[cfg(mobile)]
+    {
+        let _ = (&app, enabled);
+        Err(WmError::Config("移动端不支持开机自启".into()))
+    }
+}
+
 /// 在系统文件管理器中打开数据目录。
 #[tauri::command]
 pub fn open_data_dir(path: Option<String>) -> R<()> {
+    // 移动端没有可用的系统文件管理器入口，界面已隐藏该入口。
+    #[cfg(mobile)]
+    {
+        let _ = path;
+        Err(WmError::Config("移动端暂不支持打开文件目录".into()))
+    }
+    #[cfg(desktop)]
+    {
     let dir = path
         .map(PathBuf::from)
         .unwrap_or_else(|| crate::platform::workmami_paths().root.clone());
@@ -134,16 +190,25 @@ pub fn open_data_dir(path: Option<String>) -> R<()> {
     {
         std::process::Command::new("open").arg(&dir).spawn()?;
     }
-    #[cfg(all(unix, not(target_os = "macos")))]
+    #[cfg(all(unix, not(target_os = "macos"), not(target_os = "android"), not(target_os = "ios")))]
     {
         std::process::Command::new("xdg-open").arg(&dir).spawn()?;
     }
     Ok(())
+    }
 }
 
 /// 重启应用（改动存储目录后生效）。
 #[tauri::command]
 pub fn restart_app(app: AppHandle) {
+    // 移动端由系统管理进程生命周期，不支持自重启：直接退出，用户手动重新打开。
+    #[cfg(mobile)]
+    {
+        let _ = &app;
+        app.exit(0);
+    }
+    #[cfg(desktop)]
+    {
     // 先拉起一个延迟 2s 的新进程，再退出自身：
     // 立即拉起会和 single-instance 锁撞车，新进程可能直接退出。
     if let Ok(exe) = std::env::current_exe() {
@@ -157,13 +222,14 @@ pub fn restart_app(app: AppHandle) {
                 .creation_flags(CREATE_NO_WINDOW)
                 .spawn();
         }
-        #[cfg(not(target_os = "windows"))]
+        #[cfg(all(unix, not(target_os = "android"), not(target_os = "ios")))]
         {
             let script = format!("sleep 2; nohup '{}' >/dev/null 2>&1 &", exe.display());
             let _ = std::process::Command::new("sh").args(["-c", script.as_str()]).spawn();
         }
     }
     app.exit(0);
+    }
 }
 
 #[tauri::command]

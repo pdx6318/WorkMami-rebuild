@@ -25,6 +25,7 @@ import {
   UserAddOutlined,
 } from "@ant-design/icons";
 import { api, errText } from "../api";
+import { isMobilePlatform } from "../platform";
 import { useStore } from "../store";
 import type { Account } from "../types";
 import CreditLedgerDrawer from "./CreditLedgerDrawer";
@@ -60,6 +61,7 @@ function fmtExpire(ms?: number | null): { text: string; days: number | null } {
 export default function Accounts() {
   const accounts = useStore((s) => s.accounts);
   const reloadAccounts = useStore((s) => s.reloadAccounts);
+  const mobile = isMobilePlatform(useStore((s) => s.info?.platform));
 
   const [refreshing, setRefreshing] = useState(false);
 
@@ -176,7 +178,11 @@ export default function Accounts() {
         showIcon
         style={{ marginBottom: 16 }}
         message="账号通过网页授权添加"
-        description="点击「网页授权添加账号」会弹出一个 WorkBuddy 登录窗口，登录后自动抓取凭证入库。授权后即可刷新积分、签到、派猫猫旅行并接入本地反代。"
+        description={
+          mobile
+            ? "点击「网页授权添加账号」会用系统浏览器打开 WorkBuddy 登录页，登录后返回本应用，自动抓取凭证入库。授权后即可刷新积分、签到、派猫猫旅行。"
+            : "点击「网页授权添加账号」会弹出一个 WorkBuddy 登录窗口，登录后自动抓取凭证入库。授权后即可刷新积分、签到、派猫猫旅行并接入本地反代。"
+        }
       />
 
       <div className="wm-toolbar">
@@ -247,8 +253,12 @@ export default function Accounts() {
           <Alert
             type="info"
             showIcon
-            message="请在弹出的登录窗口中完成登录"
-            description="已为你打开 WorkBuddy 登录窗口，请使用微信扫码或手机号登录。登录成功后 WorkMami 会自动抓取凭证并入库，无需其他操作。"
+            message={mobile ? "请在系统浏览器中完成登录" : "请在弹出的登录窗口中完成登录"}
+            description={
+              mobile
+                ? "已用系统浏览器打开 WorkBuddy 授权页，请使用微信扫码或手机号登录。登录成功后返回本应用，会自动抓取凭证并入库，无需其他操作。"
+                : "已为你打开 WorkBuddy 登录窗口，请使用微信扫码或手机号登录。登录成功后 WorkMami 会自动抓取凭证并入库，无需其他操作。"
+            }
           />
         )}
         {oauthStatus === "authorized" && (
@@ -259,7 +269,7 @@ export default function Accounts() {
             type="error"
             showIcon
             message="未抓取到凭证"
-            description="可能你关闭了登录窗口、登录超时，或该页面未把 token 存到可读位置。可重试；若反复失败请反馈。"
+            description="可能你关闭了登录页面、登录超时，或该页面未把 token 存到可读位置。可重试；若反复失败请反馈。"
           />
         )}
       </Modal>

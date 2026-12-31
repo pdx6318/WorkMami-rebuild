@@ -201,14 +201,14 @@ export default function Travel() {
 
   if (!data) {
     return (
-      <div style={{ padding: 24 }}>
+      <div className="wm-page">
         <Card loading={loading}>加载中...</Card>
       </div>
     );
   }
 
   return (
-    <div style={{ padding: 24, overflow: "auto", height: "100%" }}>
+    <div className="wm-page">
       {/* 顶部设置区 */}
       <Card size="small" style={{ marginBottom: 16 }}>
         <Row gutter={24} align="middle">

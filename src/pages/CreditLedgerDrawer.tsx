@@ -12,6 +12,8 @@ import {
 } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import { api, errText } from "../api";
+import { isMobilePlatform } from "../platform";
+import { useStore } from "../store";
 import type { CreditLedger, CreditReward, CreditUsageRow } from "../types";
 
 function fmtNum(n: number): string {
@@ -80,6 +82,7 @@ export default function CreditLedgerDrawer({
   const [loading, setLoading] = useState(false);
   const [data, setData] = useState<CreditLedger | null>(null);
   const [error, setError] = useState("");
+  const mobile = isMobilePlatform(useStore((s) => s.info?.platform));
 
   useEffect(() => {
     if (!open || !uid) return;
@@ -109,7 +112,7 @@ export default function CreditLedgerDrawer({
     <Drawer
       open={open}
       onClose={onClose}
-      width={720}
+      width={mobile ? "100%" : 720}
       title={`积分清单 · ${nickname || "账号"}`}
       destroyOnClose
     >

@@ -13,7 +13,9 @@ use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
 use chrono::Utc;
-use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder};
+use tauri::AppHandle;
+#[cfg(desktop)]
+use tauri::Manager;
 
 use crate::accounts;
 use crate::api::ApiClient;
@@ -70,6 +72,66 @@ pub enum PollOutcome {
     Expired,
 }
 
+/// 打开 WorkBuddy 授权页：
+/// - 桌面端：弹出独立登录窗口（先清共享 WebView 会话，避免多账号“选择账号”弹窗）；
+/// - 移动端：Tauri 移动端为单 WebView 不能新建窗口，改由系统浏览器打开授权页，
+///   用户登录期间后端照常轮询 `state` 换 token，完成后回到 App 轮询即入库。
+async fn open_login_page(app: &AppHandle, auth_url: &str, label: &str) -> WmResult<()> {
+    #[cfg(desktop)]
+    {
+        let _ = app;
+        use tauri::{WebviewUrl, WebviewWindowBuilder};
+
+        // 先关闭可能残留的旧登录窗，避免多次点击叠加出多个窗口（看起来像"一直弹"）。
+        for (lbl, w) in app.webview_windows() {
+            if lbl.starts_with(OAUTH_LABEL_PREFIX) {
+                let _ = w.close();
+            }
+        }
+
+        // 打开登录窗口（用户在此扫码/登录，动作会把账号与 state 绑定）。
+        // 需求：加第 2+ 个账号时，store 里还残留上一个账号的 codebuddy.cn 会话，直接开 authUrl 会弹“选择账号”。
+        // 做法：先建窗停在 about:blank → 清一次共享 WebView 会话（去掉上一个账号的 cookie）→ 留足时间等异步清理跑完
+        //       → 再 navigate 到 authUrl。关键：清理必须赶在登录页加载之前完成，否则会把本次登录会话一起抹掉→“账号不存在”。
+        // 只影响 WebView 存储，不动已入库账号的 Bearer token（存于本地 vault），故不影响第一个账号的验证/刷新/签到。
+        let url: tauri::Url = auth_url
+            .parse()
+            .map_err(|e| WmError::Other(format!("登录地址无效: {e}")))?;
+        let blank: tauri::Url = "about:blank"
+            .parse()
+            .map_err(|e| WmError::Other(format!("空白地址无效: {e}")))?;
+        let win = WebviewWindowBuilder::new(app, label, WebviewUrl::External(blank))
+            .title("WorkBuddy 登录")
+            .inner_size(980.0, 760.0)
+            .min_inner_size(520.0, 480.0)
+            .resizable(true)
+            .build()
+            .map_err(|e| WmError::Other(format!("打开登录窗口失败: {e}")))?;
+        // 在主窗触发整库清理（macOS/Windows 均为共享 store）；登录窗停在 about:blank 不受影响。
+        match app.get_webview_window("main") {
+            Some(main) => {
+                let _ = main.clear_all_browsing_data();
+            }
+            None => {
+                let _ = win.clear_all_browsing_data();
+            }
+        }
+        // 清理是异步的且无完成回调，给足余量（上次 450ms 不够会抢跑），确保清理先于登录页加载完成。
+        tokio::time::sleep(Duration::from_millis(1200)).await;
+        let _ = win.navigate(url);
+        Ok(())
+    }
+    #[cfg(mobile)]
+    {
+        let _ = label;
+        use tauri_plugin_opener::OpenerExt;
+        app.opener()
+            .open_url(auth_url.to_string(), None::<String>)
+            .map_err(|e| WmError::Other(format!("打开系统浏览器失败: {e}")))?;
+        Ok(())
+    }
+}
+
 /// 发起登录：申请 state、打开登录窗口、后台轮询 token。返回会话 id。
 pub async fn begin(app: &AppHandle, api: Arc<ApiClient>) -> WmResult<String> {
     let (state_token, auth_url) = api.oauth_state().await?;
@@ -85,43 +147,12 @@ pub async fn begin(app: &AppHandle, api: Arc<ApiClient>) -> WmResult<String> {
         },
     );
 
-    // 先关闭可能残留的旧登录窗，避免多次点击叠加出多个窗口（看起来像"一直弹"）。
-    for (lbl, w) in app.webview_windows() {
-        if lbl.starts_with(OAUTH_LABEL_PREFIX) {
-            let _ = w.close();
-        }
-    }
-
-    // 打开登录窗口（用户在此扫码/登录，动作会把账号与 state 绑定）。
-    // 需求：加第 2+ 个账号时，store 里还残留上一个账号的 codebuddy.cn 会话，直接开 authUrl 会弹“选择账号”。
-    // 做法：先建窗停在 about:blank → 清一次共享 WebView 会话（去掉上一个账号的 cookie）→ 留足时间等异步清理跑完
-    //       → 再 navigate 到 authUrl。关键：清理必须赶在登录页加载之前完成，否则会把本次登录会话一起抹掉→“账号不存在”。
-    // 只影响 WebView 存储，不动已入库账号的 Bearer token（存于本地 vault），故不影响第一个账号的验证/刷新/签到。
     let label = format!("{OAUTH_LABEL_PREFIX}{session_id}");
-    let url: tauri::Url = auth_url.parse().map_err(|e| WmError::Other(format!("登录地址无效: {e}")))?;
-    let blank: tauri::Url = "about:blank".parse().map_err(|e| WmError::Other(format!("空白地址无效: {e}")))?;
-    let win = WebviewWindowBuilder::new(app, &label, WebviewUrl::External(blank))
-        .title("WorkBuddy 登录")
-        .inner_size(980.0, 760.0)
-        .min_inner_size(520.0, 480.0)
-        .resizable(true)
-        .build()
-        .map_err(|e| WmError::Other(format!("打开登录窗口失败: {e}")))?;
-    // 在主窗触发整库清理（macOS/Windows 均为共享 store）；登录窗停在 about:blank 不受影响。
-    match app.get_webview_window("main") {
-        Some(main) => {
-            let _ = main.clear_all_browsing_data();
-        }
-        None => {
-            let _ = win.clear_all_browsing_data();
-        }
-    }
-    // 清理是异步的且无完成回调，给足余量（上次 450ms 不够会抢跑），确保清理先于登录页加载完成。
-    tokio::time::sleep(Duration::from_millis(1200)).await;
-    let _ = win.navigate(url);
+    open_login_page(app, &auth_url, &label).await?;
 
     // 后台轮询 token
     let sid = session_id.clone();
+    #[cfg(desktop)]
     let app2 = app.clone();
     tauri::async_runtime::spawn(async move {
         for _ in 0..(OAUTH_TIMEOUT_SECONDS / 2) {
@@ -149,6 +180,7 @@ pub async fn begin(app: &AppHandle, api: Arc<ApiClient>) -> WmResult<String> {
                     if uid.is_empty() {
                         // 拿到 token 但取不到 uid：视为失败，结束等待
                         caps().lock().unwrap().entry(sid.clone()).and_modify(|c| c.done = true);
+                        #[cfg(desktop)]
                         if let Some(w) = app2.get_webview_window(&label) {
                             let _ = w.close();
                         }
@@ -166,6 +198,7 @@ pub async fn begin(app: &AppHandle, api: Arc<ApiClient>) -> WmResult<String> {
                             expires_at: tok.expires_at,
                         });
                     });
+                    #[cfg(desktop)]
                     if let Some(w) = app2.get_webview_window(&label) {
                         let _ = w.close();
                     }

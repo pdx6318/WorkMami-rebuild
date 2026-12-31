@@ -18,12 +18,8 @@ import {
   SettingOutlined,
 } from "@ant-design/icons";
 import { open } from "@tauri-apps/plugin-dialog";
-import {
-  enable as enableAutoStart,
-  disable as disableAutoStart,
-  isEnabled as isAutoStartEnabled,
-} from "@tauri-apps/plugin-autostart";
 import { api, errText } from "../api";
+import { isMobilePlatform } from "../platform";
 import { useStore } from "../store";
 import type { StorageInfo } from "../types";
 
@@ -45,6 +41,7 @@ export default function Settings() {
   const info = useStore((s) => s.info);
   const settings = useStore((s) => s.settings);
   const setMinimizeToTray = useStore((s) => s.setMinimizeToTray);
+  const mobile = isMobilePlatform(info?.platform);
 
   const [storage, setStorage] = useState<StorageInfo>();
   const [autostart, setAutostart] = useState(false);
@@ -67,7 +64,8 @@ export default function Settings() {
 
   useEffect(() => {
     void loadStorage();
-    isAutoStartEnabled()
+    api
+      .autostartStatus()
       .then(setAutostart)
       .catch(() => {});
   }, []);
@@ -129,8 +127,7 @@ export default function Settings() {
   const toggleAutostart = async (v: boolean) => {
     setAutostartLoading(true);
     try {
-      if (v) await enableAutoStart();
-      else await disableAutoStart();
+      await api.setAutostart(v);
       setAutostart(v);
       message.success(v ? "已开启开机自启动" : "已关闭开机自启动");
     } catch (e) {
@@ -170,7 +167,7 @@ export default function Settings() {
           </div>
         </div>
         <Divider style={{ margin: "12px 0" }} />
-        {applied && (
+        {applied && !mobile && (
           <Alert
             type="success"
             showIcon
@@ -182,32 +179,36 @@ export default function Settings() {
             }
           />
         )}
-        <Space wrap>
-          <Button type="primary" icon={<FolderOpenOutlined />} onClick={pickDir}>
-            更改目录
-          </Button>
-          <Button
-            icon={<DesktopOutlined />}
-            onClick={() =>
-              api.openDataDir(storage?.current).catch((e) => message.error(errText(e)))
-            }
-          >
-            打开当前目录
-          </Button>
-          <Button
-            icon={<ReloadOutlined />}
-            disabled={!storage || storage.isDefault}
-            onClick={restoreDefault}
-          >
-            恢复默认
-          </Button>
-        </Space>
+        {!mobile && (
+          <Space wrap>
+            <Button type="primary" icon={<FolderOpenOutlined />} onClick={pickDir}>
+              更改目录
+            </Button>
+            <Button
+              icon={<DesktopOutlined />}
+              onClick={() =>
+                api.openDataDir(storage?.current).catch((e) => message.error(errText(e)))
+              }
+            >
+              打开当前目录
+            </Button>
+            <Button
+              icon={<ReloadOutlined />}
+              disabled={!storage || storage.isDefault}
+              onClick={restoreDefault}
+            >
+              恢复默认
+            </Button>
+          </Space>
+        )}
         <Paragraph type="secondary" style={{ marginTop: 12, marginBottom: 0, fontSize: 12 }}>
-          账号、设置、Token 凭证、用量库与备份都存放在此目录。切换目录需重启应用生效；
-          目标目录为空且不勾选迁移时，将从空白状态开始（旧数据仍保留在原位置）。
+          {mobile
+            ? "账号、设置、Token 凭证、用量库与备份都存放在应用私有沙盒目录中，仅本应用可访问。"
+            : "账号、设置、Token 凭证、用量库与备份都存放在此目录。切换目录需重启应用生效；目标目录为空且不勾选迁移时，将从空白状态开始（旧数据仍保留在原位置）。"}
         </Paragraph>
       </Card>
 
+      {!mobile && (
       <Card
         size="small"
         title={
@@ -265,6 +266,7 @@ export default function Settings() {
           />
         )}
       </Card>
+      )}
 
       <Card size="small" title="关于">
         <div style={{ lineHeight: 2 }}>
@@ -276,10 +278,12 @@ export default function Settings() {
             <Text type="secondary">平台：</Text>
             <Text>{info?.platform ?? "-"}</Text>
           </div>
-          <div>
-            <Text type="secondary">WorkBuddy 目录：</Text>
-            <Text code>{info?.paths.workbuddyHome ?? "-"}</Text>
-          </div>
+          {!mobile && (
+            <div>
+              <Text type="secondary">WorkBuddy 目录：</Text>
+              <Text code>{info?.paths.workbuddyHome ?? "-"}</Text>
+            </div>
+          )}
         </div>
       </Card>
 

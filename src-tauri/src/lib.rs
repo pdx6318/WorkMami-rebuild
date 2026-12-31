@@ -14,15 +14,18 @@ mod usage;
 mod vault;
 mod wbauth;
 
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
+#[cfg(desktop)]
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use state::AppState;
 use tauri::Manager;
 
 /// 是否正在真正退出：关闭窗口的默认行为是收起到托盘，退出菜单需要绕过它。
+#[cfg(desktop)]
 static QUITTING: AtomicBool = AtomicBool::new(false);
 
+#[cfg(desktop)]
 fn show_main_window(app: &tauri::AppHandle) {
     if let Some(w) = app.get_webview_window("main") {
         let _ = w.unminimize();
@@ -32,12 +35,14 @@ fn show_main_window(app: &tauri::AppHandle) {
 }
 
 /// 是否启用"收起到托盘"（读取失败时按启用处理）。
+#[cfg(desktop)]
 fn tray_on_close(app: &tauri::AppHandle) -> bool {
     app.try_state::<Arc<AppState>>()
         .map(|s| s.settings.read().unwrap().minimize_to_tray)
         .unwrap_or(true)
 }
 
+#[cfg(desktop)]
 fn build_tray(app: &tauri::AppHandle) -> tauri::Result<()> {
     use tauri::menu::{Menu, MenuItem};
     use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
@@ -81,64 +86,74 @@ fn build_tray(app: &tauri::AppHandle) -> tauri::Result<()> {
 pub fn run() {
     let mut builder = tauri::Builder::default();
 
-    // 单实例：重复启动时把已有窗口唤到前台。
-    builder = builder.plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
-        show_main_window(app);
-    }));
+    // 单实例锁与开机自启仅桌面端可用；移动端由系统进程模型管理。
+    #[cfg(desktop)]
+    {
+        // 单实例：重复启动时把已有窗口唤到前台。
+        builder = builder.plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
+            show_main_window(app);
+        }));
+        builder = builder.plugin(tauri_plugin_autostart::init(
+            tauri_plugin_autostart::MacosLauncher::LaunchAgent,
+            Some(vec![]),
+        ));
+    }
     builder = builder
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_notification::init())
-        .plugin(tauri_plugin_dialog::init())
-        .plugin(tauri_plugin_autostart::init(
-            tauri_plugin_autostart::MacosLauncher::LaunchAgent,
-            Some(vec![]),
-        ));
+        .plugin(tauri_plugin_dialog::init());
 
-    // 登录窗口被关闭/销毁时终止对应 OAuth 会话，避免前端弹窗卡在 pending。
-    // 主窗口的关闭/最小化则收起到系统托盘（可在设置中关闭）。
-    builder = builder.on_window_event(|window, event| match event {
-        tauri::WindowEvent::CloseRequested { api, .. } => {
-            let is_main = window.label() == "main";
-            if is_main
-                && !QUITTING.load(Ordering::SeqCst)
-                && tray_on_close(window.app_handle())
-            {
-                api.prevent_close();
-                let _ = window.hide();
-                return;
+    // 桌面端窗口事件：登录窗关闭时终止 OAuth 会话；主窗关闭/最小化收起到托盘。
+    // 移动端为单 WebView 且无系统托盘，不注册窗口事件。
+    #[cfg(desktop)]
+    {
+        builder = builder.on_window_event(|window, event| match event {
+            tauri::WindowEvent::CloseRequested { api, .. } => {
+                let is_main = window.label() == "main";
+                if is_main
+                    && !QUITTING.load(Ordering::SeqCst)
+                    && tray_on_close(window.app_handle())
+                {
+                    api.prevent_close();
+                    let _ = window.hide();
+                    return;
+                }
+                oauth::on_window_event(window.label(), false);
             }
-            oauth::on_window_event(window.label(), false);
-        }
-        tauri::WindowEvent::Destroyed => oauth::on_window_event(window.label(), true),
-        tauri::WindowEvent::Resized(_) => {
-            // Windows/macOS 最小化会触发 Resized，此时直接隐藏窗口（任务栏也不再占位）。
-            if window.label() == "main"
-                && !QUITTING.load(Ordering::SeqCst)
-                && tray_on_close(window.app_handle())
-                && window.is_minimized().unwrap_or(false)
-            {
-                let _ = window.hide();
+            tauri::WindowEvent::Destroyed => oauth::on_window_event(window.label(), true),
+            tauri::WindowEvent::Resized(_) => {
+                // Windows/macOS 最小化会触发 Resized，此时直接隐藏窗口（任务栏也不再占位）。
+                if window.label() == "main"
+                    && !QUITTING.load(Ordering::SeqCst)
+                    && tray_on_close(window.app_handle())
+                    && window.is_minimized().unwrap_or(false)
+                {
+                    let _ = window.hide();
+                }
             }
-        }
-        _ => {}
-    });
+            _ => {}
+        });
+    }
 
     builder = builder.setup(|app| {
-        platform::init_paths();
+        platform::init_paths(app.handle());
         let app_state = Arc::new(AppState::load()?);
         app.manage(app_state.clone());
 
-        // 系统托盘：关闭/最小化后从这里恢复或退出。
-        if let Err(e) = build_tray(app.handle()) {
-            tracing::warn!("创建托盘图标失败: {e}");
-        }
-    
-        // 一次性迁移：旧钥匙串 token → 本地加密 vault（迁移后 keyring 条目删除）
+        // 系统托盘（仅桌面端）：关闭/最小化后从这里恢复或退出。
+        #[cfg(desktop)]
         {
-            let uids: Vec<String> = app_state.accounts.all().iter().map(|a| a.uid.clone()).collect();
-            if !uids.is_empty() {
-                vault::migrate_from_keyring("com.workmami.accounts", &uids);
+            if let Err(e) = build_tray(app.handle()) {
+                tracing::warn!("创建托盘图标失败: {e}");
+            }
+
+            // 一次性迁移：旧钥匙串 token → 本地加密 vault（迁移后 keyring 条目删除）
+            {
+                let uids: Vec<String> = app_state.accounts.all().iter().map(|a| a.uid.clone()).collect();
+                if !uids.is_empty() {
+                    vault::migrate_from_keyring("com.workmami.accounts", &uids);
+                }
             }
         }
     
@@ -178,6 +193,8 @@ pub fn run() {
         commands::storage_info,
         commands::set_storage_dir,
         commands::set_minimize_to_tray,
+        commands::autostart_status,
+        commands::set_autostart,
         commands::open_data_dir,
         commands::restart_app,
         commands::proxy_status,

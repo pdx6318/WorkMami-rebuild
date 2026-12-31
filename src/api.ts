@@ -42,6 +42,9 @@ export const api = {
     invoke<void>("open_data_dir", { path: path ?? null }),
   setMinimizeToTray: (enabled: boolean) =>
     invoke<void>("set_minimize_to_tray", { enabled }),
+  autostartStatus: () => invoke<boolean>("autostart_status"),
+  setAutostart: (enabled: boolean) =>
+    invoke<void>("set_autostart", { enabled }),
   restartApp: () => invoke<void>("restart_app"),
 
   // 账号

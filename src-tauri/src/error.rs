@@ -12,7 +12,10 @@ pub enum WmError {
     Json(serde_json::Error),
     Db(rusqlite::Error),
     Http(reqwest::Error),
+    #[cfg(desktop)]
     Keyring(keyring::Error),
+    #[cfg(mobile)]
+    Keyring(String),
     Zip(zip::result::ZipError),
     Scheduler(String),
     Crypto(String),
@@ -51,7 +54,10 @@ impl Error for WmError {
             WmError::Json(e) => Some(e),
             WmError::Db(e) => Some(e),
             WmError::Http(e) => Some(e),
+            #[cfg(desktop)]
             WmError::Keyring(e) => Some(e),
+            #[cfg(mobile)]
+            WmError::Keyring(_) => None,
             WmError::Zip(e) => Some(e),
             _ => None,
         }
@@ -72,6 +78,7 @@ impl_from!(Io, std::io::Error);
 impl_from!(Json, serde_json::Error);
 impl_from!(Db, rusqlite::Error);
 impl_from!(Http, reqwest::Error);
+#[cfg(desktop)]
 impl_from!(Keyring, keyring::Error);
 impl_from!(Zip, zip::result::ZipError);
 

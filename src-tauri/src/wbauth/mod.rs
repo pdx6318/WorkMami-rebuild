@@ -287,6 +287,7 @@ fn load_keyblob(path: &Path) -> Option<KeyBlob> {
     serde_json::from_slice(&raw).ok()
 }
 
+#[cfg(desktop)]
 fn keyring_get(service: &str, account: &str) -> Option<[u8; 32]> {
     let entry = keyring::Entry::new(service, account).ok()?;
     let s = entry.get_password().ok()?;
@@ -298,6 +299,12 @@ fn keyring_get(service: &str, account: &str) -> Option<[u8; 32]> {
     } else {
         read_key_bytes(&bytes)
     }
+}
+
+/// 移动端没有桌面钥匙串，且不存在 WorkBuddy 桌面客户端数据，直接返回 None。
+#[cfg(mobile)]
+fn keyring_get(_service: &str, _account: &str) -> Option<[u8; 32]> {
+    None
 }
 
 fn read_key_bytes(bytes: &[u8]) -> Option<[u8; 32]> {

@@ -297,7 +297,7 @@ export default function Dashboard() {
       </div>
 
       <Row gutter={12} style={{ marginBottom: 16 }}>
-        <Col span={4}>
+        <Col xs={12} sm={8} md={4}>
           <Card size="small">
             <Statistic title="总 Tokens" value={cur?.totalTokens ?? 0} />
             <div style={{ fontSize: 12, opacity: 0.6 }}>
@@ -305,7 +305,7 @@ export default function Dashboard() {
             </div>
           </Card>
         </Col>
-        <Col span={4}>
+        <Col xs={12} sm={8} md={4}>
           <Card size="small">
             <Statistic
               title="估算积分"
@@ -314,7 +314,7 @@ export default function Dashboard() {
             />
           </Card>
         </Col>
-        <Col span={4}>
+        <Col xs={12} sm={8} md={4}>
           <Card size="small">
             <Statistic title="请求次数" value={cur?.requests ?? 0} />
             <div style={{ fontSize: 12, opacity: 0.6 }}>
@@ -322,7 +322,7 @@ export default function Dashboard() {
             </div>
           </Card>
         </Col>
-        <Col span={4}>
+        <Col xs={12} sm={8} md={4}>
           <Card size="small">
             <Statistic
               title="缓存命中"
@@ -332,7 +332,7 @@ export default function Dashboard() {
             />
           </Card>
         </Col>
-        <Col span={4}>
+        <Col xs={12} sm={8} md={4}>
           <Card size="small">
             <Statistic
               title="均次 Tokens"
@@ -341,7 +341,7 @@ export default function Dashboard() {
             />
           </Card>
         </Col>
-        <Col span={4}>
+        <Col xs={12} sm={8} md={4}>
           <Card size="small">
             <Statistic
               title="平均耗时"
@@ -412,6 +412,7 @@ export default function Dashboard() {
           pagination={false}
           loading={loading}
           dataSource={billing?.items ?? []}
+          scroll={{ x: "max-content" }}
           locale={{ emptyText: "暂无账单数据（需账号凭证有效）" }}
           columns={[
             {
@@ -448,6 +449,7 @@ export default function Dashboard() {
           size="small"
           loading={loading}
           dataSource={requests}
+          scroll={{ x: "max-content" }}
           pagination={{
             pageSize: 10,
             size: "small",
@@ -529,6 +531,7 @@ function TopTable({ data }: { data: TopItem[] }) {
       size="small"
       pagination={false}
       dataSource={data}
+      scroll={{ x: "max-content" }}
       locale={{ emptyText: "暂无数据" }}
       columns={[
         { title: "名称", dataIndex: "label", ellipsis: true },

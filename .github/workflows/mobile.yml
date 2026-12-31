@@ -1,0 +1,213 @@
+name: Build Mobile (Android APK + iOS IPA)
+
+# 推送 main 或手动触发时构建：
+#   - Android：可安装的 APK（未配置正式签名时自动用临时 debug 证书签名）
+#   - iOS：未签名 IPA（需用 AltStore / Sideloadly / 全能签等工具重签后安装）
+# 构建产物会同时上传为 Artifact，并覆盖发布到 Release 标签 `mobile-latest` 方便直接下载。
+
+on:
+  push:
+    branches: [main, master]
+    paths-ignore:
+      - "website/**"
+      - "README.md"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: mobile-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android:
+    name: Android APK
+    runs-on: ubuntu-22.04
+    timeout-minutes: 90
+    env:
+      NDK_VERSION: 27.2.12479018
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi
+
+      - name: Rust cache
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+          key: android
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install NDK & build tools
+        run: |
+          yes | sdkmanager --licenses >/dev/null 2>&1 || true
+          sdkmanager "ndk;${NDK_VERSION}" "platforms;android-37.0" "build-tools;37.0.0" "platform-tools"
+
+      - name: Install npm dependencies
+        run: npm ci
+
+      - name: Build frontend
+        run: npm run build
+
+      - name: Init Android project
+        env:
+          ANDROID_HOME: ${{ env.ANDROID_SDK_ROOT }}
+          NDK_HOME: ${{ env.ANDROID_SDK_ROOT }}/ndk/${{ env.NDK_VERSION }}
+          ANDROID_NDK_HOME: ${{ env.ANDROID_SDK_ROOT }}/ndk/${{ env.NDK_VERSION }}
+        run: npx tauri android init --ci --skip-targets-install
+
+      - name: Build APK (arm64-v8a + armeabi-v7a)
+        env:
+          ANDROID_HOME: ${{ env.ANDROID_SDK_ROOT }}
+          NDK_HOME: ${{ env.ANDROID_SDK_ROOT }}/ndk/${{ env.NDK_VERSION }}
+          ANDROID_NDK_HOME: ${{ env.ANDROID_SDK_ROOT }}/ndk/${{ env.NDK_VERSION }}
+        run: npx tauri android build --apk --split-per-abi --target aarch64 armv7 --ci
+
+      - name: Collect & sign APKs
+        run: |
+          set -euo pipefail
+          mkdir -p dist/android
+          BT="$ANDROID_SDK_ROOT/build-tools/37.0.0"
+          export PATH="$BT:$PATH"
+          KEYSTORE="$RUNNER_TEMP/wm-debug.keystore"
+          keytool -genkeypair -v -keystore "$KEYSTORE" -storepass android -keypass android \
+            -alias wmdebug -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=WorkMami, OU=Mobile, O=WorkMami, L=Beijing, C=CN" >/dev/null 2>&1 || true
+          mapfile -t APKS < <(find src-tauri/gen/android -type f -name '*.apk')
+          if [ "${#APKS[@]}" -eq 0 ]; then echo "no apk produced"; exit 1; fi
+          for apk in "${APKS[@]}"; do
+            echo "found: $apk"
+            base=$(basename "$apk" | sed 's/-unsigned//')
+            if "$BT/apksigner" verify "$apk" >/dev/null 2>&1; then
+              cp "$apk" "dist/android/${base}"
+            else
+              aligned="dist/android/aligned-${base}"
+              "$BT/zipalign" -f -p 4 "$apk" "$aligned"
+              "$BT/apksigner" sign --ks "$KEYSTORE" --ks-pass pass:android --key-pass pass:android \
+                --ks-key-alias wmdebug --out "dist/android/${base}" "$aligned"
+              rm -f "$aligned"
+            fi
+          done
+          ls -lh dist/android
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: WorkMami-android-apk
+          path: dist/android/*.apk
+          if-no-files-found: error
+
+  ios:
+    name: iOS Unsigned IPA
+    runs-on: macos-14
+    timeout-minutes: 120
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios
+
+      - name: Rust cache
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+          key: ios
+
+      - name: Show Xcode version
+        run: xcodebuild -version
+
+      - name: Install npm dependencies
+        run: npm ci
+
+      - name: Build frontend
+        run: npm run build
+
+      - name: Init iOS project
+        run: npx tauri ios init --ci
+
+      - name: Build unsigned .app
+        run: |
+          set -euo pipefail
+          export PATH="$HOME/.cargo/bin:$PATH"
+          PROJ=$(find src-tauri/gen/apple -maxdepth 1 -name "*.xcodeproj" | head -n1)
+          echo "Xcode project: $PROJ"
+          SCHEME=$(xcodebuild -list -json -project "$PROJ" | python3 -c "import json,sys; d=json.load(sys.stdin); print(d['project']['schemes'][0])")
+          echo "Scheme: $SCHEME"
+          xcodebuild -project "$PROJ" -scheme "$SCHEME" -configuration Release -sdk iphoneos \
+            -destination 'generic/platform=iOS' -derivedDataPath build/ios \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" DEVELOPMENT_TEAM="" \
+            build
+
+      - name: Package unsigned IPA
+        run: |
+          set -euo pipefail
+          APP=$(find build/ios/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" | head -n1)
+          echo "App: $APP"
+          rm -rf Payload dist
+          mkdir -p Payload dist
+          cp -R "$APP" Payload/
+          zip -qry "dist/WorkMami-unsigned.ipa" Payload
+          ls -lh dist/
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: WorkMami-ios-ipa-unsigned
+          path: dist/WorkMami-unsigned.ipa
+          if-no-files-found: error
+
+  release:
+    name: Publish Release (mobile-latest)
+    needs: [android, ios]
+    if: (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master') && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          pattern: "{WorkMami-android-apk,WorkMami-ios-ipa-unsigned}"
+          merge-multiple: true
+
+      - name: List artifacts
+        run: find artifacts -type f -exec ls -lh {} \;
+
+      - name: Publish to GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          NOTES="自动构建产物：Android APK（arm64-v8a / armeabi-v7a，可安装）与 iOS 未签名 IPA（需重签后安装）。"
+          gh release view mobile-latest -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
+            || gh release create mobile-latest -R "$GITHUB_REPOSITORY" \
+                 --title "WorkMami Mobile 自动构建" --notes "$NOTES" --prerelease
+          gh release upload mobile-latest artifacts/* -R "$GITHUB_REPOSITORY" --clobber
+          gh release view mobile-latest -R "$GITHUB_REPOSITORY" --json url,assets --jq '.url, (.assets[] | .name + " " + .size)'

@@ -14,8 +14,8 @@ import {
 } from "antd";
 import dayjs from "dayjs";
 import { GiftOutlined, ReloadOutlined } from "@ant-design/icons";
-import { enable as enableAutoStart, disable as disableAutoStart, isEnabled as isAutoStartEnabled } from "@tauri-apps/plugin-autostart";
 import { api, errText } from "../api";
+import { isMobilePlatform } from "../platform";
 import { useStore } from "../store";
 import type { CheckinResult } from "../types";
 
@@ -23,6 +23,7 @@ export default function Checkin() {
   const accounts = useStore((s) => s.accounts);
   const settings = useStore((s) => s.settings);
   const saveSettings = useStore((s) => s.saveSettings);
+  const mobile = isMobilePlatform(useStore((s) => s.info?.platform));
 
   const [running, setRunning] = useState(false);
   const [results, setResults] = useState<Record<string, CheckinResult>>({});
@@ -32,14 +33,16 @@ export default function Checkin() {
 
   useEffect(() => setAuto(settings.checkin), [settings.checkin]);
   useEffect(() => {
-    isAutoStartEnabled().then(setAutostart).catch(() => {});
+    api
+      .autostartStatus()
+      .then(setAutostart)
+      .catch(() => {});
   }, []);
 
   const toggleAutostart = async (v: boolean) => {
     setAutostartLoading(true);
     try {
-      if (v) await enableAutoStart();
-      else await disableAutoStart();
+      await api.setAutostart(v);
       setAutostart(v);
       message.success(v ? "已开启开机自启" : "已关闭开机自启");
     } catch (e) {
@@ -231,18 +234,24 @@ export default function Checkin() {
                 />
                 <span>完成后系统通知</span>
               </Space>
-              <Space>
-                <Switch
-                  checked={autostart}
-                  loading={autostartLoading}
-                  onChange={toggleAutostart}
-                />
-                <span>开机自动启动</span>
-              </Space>
+              {!mobile && (
+                <Space>
+                  <Switch
+                    checked={autostart}
+                    loading={autostartLoading}
+                    onChange={toggleAutostart}
+                  />
+                  <span>开机自动启动</span>
+                </Space>
+              )}
               <Alert
                 type="warning"
                 showIcon
-                message="定时签到需保持应用运行，建议开启上方「开机自动启动」。错过时间启动后会补跑一次。"
+                message={
+                  mobile
+                    ? "定时签到需保持应用在前台运行；应用被系统挂起时不会触发，重新打开后会补跑一次。"
+                    : "定时签到需保持应用运行，建议开启上方「开机自动启动」。错过时间启动后会补跑一次。"
+                }
               />
               <Button type="primary" onClick={saveAuto} icon={<ReloadOutlined />}>
                 保存设置

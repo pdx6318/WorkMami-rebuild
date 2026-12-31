@@ -1,5 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
-import { ConfigProvider, Layout, Menu, Segmented, theme as antdTheme } from "antd";
+import {
+  Button,
+  ConfigProvider,
+  Drawer,
+  Layout,
+  Menu,
+  Segmented,
+  theme as antdTheme,
+} from "antd";
 import type { ThemeConfig } from "antd";
 import zhCN from "antd/locale/zh_CN";
 import {
@@ -8,10 +16,12 @@ import {
   DashboardOutlined,
   DatabaseOutlined,
   GiftOutlined,
+  MenuOutlined,
   SettingOutlined,
   TeamOutlined,
 } from "@ant-design/icons";
 import { useStore } from "./store";
+import { isMobilePlatform } from "./platform";
 import logo from "./assets/logo.png";
 import wechatQr from "./assets/wechat-qr.jpg";
 import Accounts from "./pages/Accounts";
@@ -45,6 +55,62 @@ function useSystemDark() {
     return () => mq.removeEventListener?.("change", handler);
   }, []);
   return sysDark;
+}
+
+function Brand({ isDark }: { isDark: boolean }) {
+  return (
+    <div
+      style={{
+        height: 72,
+        flexShrink: 0,
+        display: "flex",
+        alignItems: "center",
+        gap: 10,
+        padding: "0 16px",
+        borderBottom: `1px solid ${isDark ? "#26262a" : "#f0f0f0"}`,
+      }}
+    >
+      <img
+        src={logo}
+        alt="WorkMami"
+        style={{
+          width: 40,
+          height: 40,
+          borderRadius: 10,
+          display: "block",
+          boxShadow: "0 2px 10px rgba(236,72,153,0.4)",
+        }}
+      />
+      <div style={{ lineHeight: 1.15 }}>
+        <div
+          style={{
+            fontSize: 20,
+            fontWeight: 800,
+            letterSpacing: 7,
+            marginRight: -7,
+            background:
+              "linear-gradient(95deg,#ec4899 0%,#f472b6 55%,#fb7185 100%)",
+            WebkitBackgroundClip: "text",
+            backgroundClip: "text",
+            color: "transparent",
+          }}
+        >
+          WorkMami
+        </div>
+        <div
+          style={{
+            fontSize: 11,
+            color: isDark ? "#9a9a9a" : "#999",
+            marginTop: 2,
+            letterSpacing: 0,
+            whiteSpace: "nowrap",
+          }}
+        >
+          WorkBuddy的妈咪稳稳接住你
+        </div>
+      </div>
+    </div>
+  );
 }
 
 function SiderFooter({ isDark }: { isDark: boolean }) {
@@ -99,10 +165,24 @@ function SiderFooter({ isDark }: { isDark: boolean }) {
 
 export default function App() {
   const [active, setActive] = useState("accounts");
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const init = useStore((s) => s.init);
   const themePref = useStore((s) => s.settings.theme);
   const setThemePref = useStore((s) => s.setThemePref);
+  const platform = useStore((s) => s.info?.platform);
   const sysDark = useSystemDark();
+
+  // 移动端平台强制使用抽屉导航；桌面窗口被缩窄时也回退到紧凑布局。
+  const mobilePlatform = isMobilePlatform(platform);
+  const [narrow, setNarrow] = useState(
+    () => typeof window !== "undefined" && window.innerWidth < 900,
+  );
+  useEffect(() => {
+    const onResize = () => setNarrow(window.innerWidth < 900);
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
+  const compact = mobilePlatform || narrow;
 
   useEffect(() => {
     void init();
@@ -118,113 +198,154 @@ export default function App() {
     [isDark],
   );
 
+  const menu = (
+    <Menu
+      theme={isDark ? "dark" : "light"}
+      mode="inline"
+      selectedKeys={[active]}
+      items={MENU}
+      onClick={(e) => {
+        setActive(e.key);
+        setDrawerOpen(false);
+      }}
+    />
+  );
+
+  const pages = (
+    <>
+      {active === "accounts" && <Accounts />}
+      {active === "proxy" && <ProxySettings />}
+      {active === "data" && <DataPage />}
+      {active === "checkin" && <Checkin />}
+      {active === "travel" && <Travel />}
+      {active === "dashboard" && <Dashboard />}
+      {active === "settings" && <Settings />}
+    </>
+  );
+
   return (
     <ConfigProvider locale={zhCN} theme={theme}>
       <Layout style={{ height: "100vh" }}>
-        <Sider width={240} theme={isDark ? "dark" : "light"}>
-          <div
-            style={{
-              display: "flex",
-              flexDirection: "column",
-              height: "100vh",
-            }}
-          >
-          <div
-            style={{
-              height: 72,
-              flexShrink: 0,
-              display: "flex",
-              alignItems: "center",
-              gap: 10,
-              padding: "0 16px",
-              borderBottom: `1px solid ${isDark ? "#26262a" : "#f0f0f0"}`,
-            }}
-          >
-            <img
-              src={logo}
-              alt="WorkMami"
+        {compact ? (
+          <>
+            <Header
               style={{
-                width: 40,
-                height: 40,
-                borderRadius: 10,
-                display: "block",
-                boxShadow: "0 2px 10px rgba(236,72,153,0.4)",
+                background: isDark ? "#141414" : "#fff",
+                paddingTop: "env(safe-area-inset-top)",
+                paddingLeft: 6,
+                paddingRight: 10,
+                display: "flex",
+                alignItems: "center",
+                gap: 4,
+                height: "calc(52px + env(safe-area-inset-top))",
+                lineHeight: "52px",
+                borderBottom: `1px solid ${isDark ? "#303030" : "#f0f0f0"}`,
+                flexShrink: 0,
               }}
-            />
-            <div style={{ lineHeight: 1.15 }}>
+            >
+              <Button
+                type="text"
+                shape="circle"
+                icon={<MenuOutlined />}
+                aria-label="打开菜单"
+                onClick={() => setDrawerOpen(true)}
+              />
+              <span style={{ fontSize: 15, fontWeight: 600, flex: 1 }}>
+                {MENU.find((m) => m.key === active)?.label}
+              </span>
+              <Segmented
+                size="small"
+                value={themePref}
+                onChange={(v) => setThemePref(v as string)}
+                options={[
+                  { label: "自动", value: "system" },
+                  { label: "暗", value: "dark" },
+                  { label: "亮", value: "light" },
+                ]}
+              />
+            </Header>
+            <Content
+              style={{
+                background: isDark ? "#000" : "#f5f5f5",
+                flex: 1,
+                minHeight: 0,
+                overflow: "hidden",
+              }}
+            >
+              {pages}
+            </Content>
+            <Drawer
+              placement="left"
+              open={drawerOpen}
+              onClose={() => setDrawerOpen(false)}
+              width={280}
+              closable={false}
+              styles={{
+                body: { padding: 0, background: isDark ? "#141414" : "#fff" },
+                header: { display: "none" },
+              }}
+            >
               <div
                 style={{
-                  fontSize: 20,
-                  fontWeight: 800,
-                  letterSpacing: 7,
-                  marginRight: -7,
-                  background: "linear-gradient(95deg,#ec4899 0%,#f472b6 55%,#fb7185 100%)",
-                  WebkitBackgroundClip: "text",
-                  backgroundClip: "text",
-                  color: "transparent",
+                  display: "flex",
+                  flexDirection: "column",
+                  height: "100%",
+                  paddingTop: "env(safe-area-inset-top)",
                 }}
               >
-                WorkMami
+                <Brand isDark={isDark} />
+                {menu}
+                <SiderFooter isDark={isDark} />
               </div>
+            </Drawer>
+          </>
+        ) : (
+          <>
+            <Sider width={240} theme={isDark ? "dark" : "light"}>
               <div
                 style={{
-                  fontSize: 11,
-                  color: isDark ? "#9a9a9a" : "#999",
-                  marginTop: 2,
-                  letterSpacing: 0,
-                  whiteSpace: "nowrap",
+                  display: "flex",
+                  flexDirection: "column",
+                  height: "100vh",
                 }}
               >
-                WorkBuddy的妈咪稳稳接住你
+                <Brand isDark={isDark} />
+                {menu}
+                <SiderFooter isDark={isDark} />
               </div>
-            </div>
-          </div>
-          <Menu
-            theme={isDark ? "dark" : "light"}
-            mode="inline"
-            selectedKeys={[active]}
-            items={MENU}
-            onClick={(e) => setActive(e.key)}
-          />
-          <SiderFooter isDark={isDark} />
-          </div>
-        </Sider>
-        <Layout>
-          <Header
-            style={{
-              background: isDark ? "#141414" : "#fff",
-              padding: "0 24px",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
-              height: 56,
-              lineHeight: "56px",
-              borderBottom: `1px solid ${isDark ? "#303030" : "#f0f0f0"}`,
-            }}
-          >
-            <span style={{ fontSize: 15, fontWeight: 600 }}>
-              {MENU.find((m) => m.key === active)?.label}
-            </span>
-            <Segmented
-              value={themePref}
-              onChange={(v) => setThemePref(v as string)}
-              options={[
-                { label: "跟随系统", value: "system" },
-                { label: "暗色", value: "dark" },
-                { label: "亮色", value: "light" },
-              ]}
-            />
-          </Header>
-          <Content style={{ background: isDark ? "#000" : "#f5f5f5" }}>
-            {active === "accounts" && <Accounts />}
-            {active === "proxy" && <ProxySettings />}
-            {active === "data" && <DataPage />}
-            {active === "checkin" && <Checkin />}
-            {active === "travel" && <Travel />}
-            {active === "dashboard" && <Dashboard />}
-            {active === "settings" && <Settings />}
-          </Content>
-        </Layout>
+            </Sider>
+            <Layout>
+              <Header
+                style={{
+                  background: isDark ? "#141414" : "#fff",
+                  padding: "0 24px",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  height: 56,
+                  lineHeight: "56px",
+                  borderBottom: `1px solid ${isDark ? "#303030" : "#f0f0f0"}`,
+                }}
+              >
+                <span style={{ fontSize: 15, fontWeight: 600 }}>
+                  {MENU.find((m) => m.key === active)?.label}
+                </span>
+                <Segmented
+                  value={themePref}
+                  onChange={(v) => setThemePref(v as string)}
+                  options={[
+                    { label: "跟随系统", value: "system" },
+                    { label: "暗色", value: "dark" },
+                    { label: "亮色", value: "light" },
+                  ]}
+                />
+              </Header>
+              <Content style={{ background: isDark ? "#000" : "#f5f5f5" }}>
+                {pages}
+              </Content>
+            </Layout>
+          </>
+        )}
       </Layout>
     </ConfigProvider>
   );
