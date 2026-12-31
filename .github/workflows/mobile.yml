@@ -27,6 +27,8 @@ jobs:
     timeout-minutes: 90
     env:
       NDK_VERSION: 27.2.12479018
+      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+      ANDROID_HOME: /usr/local/lib/android/sdk
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -55,7 +57,14 @@ jobs:
           java-version: "17"
 
       - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+        run: |
+          set -euo pipefail
+          SDK="$ANDROID_SDK_ROOT"
+          CMDLINE="$(ls -d "$SDK"/cmdline-tools/*/bin | head -n1)"
+          echo "using cmdline-tools: $CMDLINE"
+          echo "$CMDLINE" >> "$GITHUB_PATH"
+          echo "$SDK/platform-tools" >> "$GITHUB_PATH"
+          "$CMDLINE/sdkmanager" --version
 
       - name: Install NDK & build tools
         run: |
@@ -118,7 +127,7 @@ jobs:
 
   ios:
     name: iOS Unsigned IPA
-    runs-on: macos-14
+    runs-on: macos-15
     timeout-minutes: 120
     steps:
       - name: Checkout
