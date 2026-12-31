@@ -289,6 +289,13 @@ export default function Settings() {
             </div>
           )}
         </div>
+        <Paragraph
+          type="secondary"
+          style={{ marginTop: 10, marginBottom: 0, fontSize: 12, lineHeight: 1.7 }}
+        >
+          本应用是基于开源项目 WorkMami（github.com/laycen/WorkMami-rebuild）修改的移动端版本，
+          遵循 MIT 开源许可协议，保留原作者版权声明；iOS / Android 移动端适配与修改由 VX sdqd6318 完成。
+        </Paragraph>
       </Card>
 
       <Modal

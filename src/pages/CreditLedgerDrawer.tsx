@@ -4,6 +4,7 @@ import {
   Divider,
   Drawer,
   Empty,
+  message,
   Segmented,
   Spin,
   Table,
@@ -130,7 +131,19 @@ export default function CreditLedgerDrawer({
         <div style={{ display: "flex", alignItems: "center", marginBottom: 12 }}>
           <span style={{ fontSize: 16, fontWeight: 600 }}>平台奖励积分</span>
           <Tooltip title="官方活动发放、签到、做任务、派猫猫旅行等获得的积分批次，各有独立到期时间">
-            <span style={{ marginLeft: 6, opacity: 0.5 }}>ⓘ</span>
+            <span
+              style={{ marginLeft: 6, opacity: 0.5, cursor: "pointer", padding: "0 4px" }}
+              onClick={() => {
+                // 触屏设备隐藏了 hover 气泡，这里点击直接以全局提示展示说明
+                if (mobile)
+                  message.info(
+                    "官方活动发放、签到、做任务、派猫猫旅行等获得的积分批次，各有独立到期时间",
+                    4,
+                  );
+              }}
+            >
+              ⓘ
+            </span>
           </Tooltip>
         </div>
 

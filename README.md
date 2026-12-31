@@ -12,11 +12,13 @@ macOS（Apple 芯片 / Intel）&nbsp;·&nbsp; Windows&nbsp;·&nbsp; Android&nbsp
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-pink.svg)](./LICENSE)
 ![Platform](https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Android%20%7C%20iOS-lightgrey)
-![Version](https://img.shields.io/badge/version-v0.1.0-ec4899)
+![Version](https://img.shields.io/badge/version-v0.2.0-ec4899)
 
 </div>
 
 ---
+
+> 📢 **开源声明**：本仓库是**基于开源项目 WorkMami**（原作者：majiabin2020，仓库 `laycen/WorkMami-rebuild`）**修改的移动端版本**。在保留原项目全部功能与 MIT 版权声明的基础上，额外完成了 Android / iOS 移动端适配（Tauri 2 移动端、应用内扫码登录页、移动端响应式界面）与自动构建流水线。移动端适配与修改由 **VX：sdqd6318** 完成，遵循原项目 MIT 许可协议；移动端改版相关问题请勿打扰原作者。
 
 > ⚠️ **免责声明**：WorkMami 是一款**第三方独立开发**的本地效率工具，与 WorkBuddy 官方**无任何隶属或背书关系**，亦未获其授权。本项目仅供个人学习与技术研究使用，请在遵守 WorkBuddy 官方服务条款的前提下合理使用，**一切非法用途责任自负**。
 
@@ -53,12 +55,12 @@ WorkMami 把散落在多个 WorkBuddy 账号里的额度、任务和签到，收
 
 | 文件 | 平台 | 说明 |
 | --- | --- | --- |
-| `WorkMami-arm64-release.apk` / `WorkMami-armv7-release.apk` | Android 7.0+（minSdk 24） | 可安装 APK |
-| `WorkMami-unsigned.ipa` | iOS 14+ | **未签名**，需用 AltStore / Sideloadly / 全能签等工具自签后安装 |
+| `WorkMami-<版本>-arm64-v8a.apk` / `WorkMami-<版本>-armeabi-v7a.apk` | Android 7.0+（minSdk 24） | 可安装 APK（如 `WorkMami-0.2.0-arm64-v8a.apk`） |
+| `WorkMami-<版本>-unsigned.ipa` | iOS 14+ | **未签名**，需用 AltStore / Sideloadly / 全能签等工具自签后安装（如 `WorkMami-0.2.0-unsigned.ipa`） |
 
 移动端能力说明：
 
-- **可用**：网页授权登录（调用系统浏览器完成授权）、积分刷新、签到中心、猫猫旅行托管、Token 看板、积分清单。
+- **可用**：应用内网页授权登录（登录页内直接显示微信扫码二维码，也支持手机号 / QQ / 邮箱，页面右下角有「返回应用」按钮）、积分刷新、签到中心、猫猫旅行托管、Token 看板、积分清单。
 - **桌面专属**：系统托盘、开机自启、数据目录切换、扫描本机 WorkBuddy 数据（移动端没有桌面客户端数据）。
 - **凭证存储**：移动端保存在应用私有沙盒目录（AES-256-GCM 加密），卸载应用即清除。
 

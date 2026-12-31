@@ -5,6 +5,8 @@ mod api;
 mod commands;
 mod data;
 mod error;
+#[cfg(mobile)]
+mod mobile_shim;
 mod oauth;
 mod platform;
 mod proxy;
@@ -103,6 +105,12 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_dialog::init());
+
+    // 移动端：注入脚本伪装桌面 UA（登录页显示扫码/其他登录方式）并加悬浮返回按钮。
+    #[cfg(mobile)]
+    {
+        builder = builder.plugin(mobile_shim::plugin());
+    }
 
     // 桌面端窗口事件：登录窗关闭时终止 OAuth 会话；主窗关闭/最小化收起到托盘。
     // 移动端为单 WebView 且无系统托盘，不注册窗口事件。

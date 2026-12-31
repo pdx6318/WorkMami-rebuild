@@ -77,7 +77,7 @@ function Brand({ isDark }: { isDark: boolean }) {
           height: 40,
           borderRadius: 10,
           display: "block",
-          boxShadow: "0 2px 10px rgba(236,72,153,0.4)",
+          boxShadow: "0 2px 10px rgba(0,0,0,0.35)",
         }}
       />
       <div style={{ lineHeight: 1.15 }}>
@@ -88,7 +88,7 @@ function Brand({ isDark }: { isDark: boolean }) {
             letterSpacing: 7,
             marginRight: -7,
             background:
-              "linear-gradient(95deg,#ec4899 0%,#f472b6 55%,#fb7185 100%)",
+              "linear-gradient(95deg,#0f0f12 0%,#1f6f5c 55%,#16a37a 100%)",
             WebkitBackgroundClip: "text",
             backgroundClip: "text",
             color: "transparent",
@@ -127,6 +127,9 @@ function SiderFooter({ isDark }: { isDark: boolean }) {
     >
       <div style={{ fontSize: 12, color: sub, lineHeight: 1.7 }}>
         <div>VX：sdqd6318</div>
+        <div style={{ fontSize: 11, color: faint, marginTop: 2 }}>
+          基于 WorkMami 开源项目改版
+        </div>
       </div>
       <div
         style={{
@@ -263,6 +266,7 @@ export default function App() {
               onClose={() => setDrawerOpen(false)}
               width={280}
               closable={false}
+              rootClassName="wm-nav-drawer"
               styles={{
                 body: { padding: 0, background: isDark ? "#141414" : "#fff" },
                 header: { display: "none" },

@@ -100,10 +100,16 @@ jobs:
           mkdir -p dist/android
           BT="$ANDROID_SDK_ROOT/build-tools/37.0.0"
           export PATH="$BT:$PATH"
-          KEYSTORE="$RUNNER_TEMP/wm-debug.keystore"
-          keytool -genkeypair -v -keystore "$KEYSTORE" -storepass android -keypass android \
-            -alias wmdebug -keyalg RSA -keysize 2048 -validity 10000 \
-            -dname "CN=WorkMami, OU=Mobile, O=WorkMami, L=Beijing, C=CN" >/dev/null 2>&1 || true
+          # 固定签名密钥（仓库内 .signing/wm.keystore），保证每个版本的 APK 签名一致、可覆盖升级
+          KEYSTORE="$GITHUB_WORKSPACE/.signing/wm.keystore"
+          KS_ALIAS="wm"
+          if [ ! -f "$KEYSTORE" ]; then
+            echo "warn: missing .signing/wm.keystore, generating a temporary one (upgrades will need reinstall)"
+            KEYSTORE="$RUNNER_TEMP/wm-temp.keystore"
+            keytool -genkeypair -v -keystore "$KEYSTORE" -storepass android -keypass android \
+              -alias "$KS_ALIAS" -keyalg RSA -keysize 2048 -validity 36500 \
+              -dname "CN=WorkMami, OU=Mobile, O=WorkMami, L=Beijing, C=CN" >/dev/null 2>&1 || true
+          fi
           mapfile -t APKS < <(find src-tauri/gen/android -type f -name '*.apk')
           if [ "${#APKS[@]}" -eq 0 ]; then echo "no apk produced"; exit 1; fi
           for apk in "${APKS[@]}"; do
@@ -120,7 +126,7 @@ jobs:
               aligned="$RUNNER_TEMP/aligned-${abi}.apk"
               "$BT/zipalign" -f -p 4 "$apk" "$aligned"
               "$BT/apksigner" sign --ks "$KEYSTORE" --ks-pass pass:android --key-pass pass:android \
-                --ks-key-alias wmdebug --out "$out" "$aligned"
+                --ks-key-alias "$KS_ALIAS" --out "$out" "$aligned"
               rm -f "$aligned"
             fi
           done
