@@ -131,26 +131,6 @@ export interface AppSettings {
   minimizeToTray: boolean;
 }
 
-export interface StorageInfo {
-  current: string;
-  default: string;
-  isDefault: boolean;
-}
-
-export interface StorageChange {
-  changed: boolean;
-  target: string;
-  copiedBytes: number;
-}
-
-export interface ProxyStatus {
-  running: boolean;
-  enabled: boolean;
-  host: string;
-  port: number;
-  baseUrl: string;
-}
-
 export interface AppInfo {
   platform: string;
   version: string;
@@ -159,90 +139,6 @@ export interface AppInfo {
     workbuddyHome: string;
     desktopInfo?: string | null;
   };
-}
-
-export interface DataItem {
-  id: string;
-  category: string; // sessions/memory/agent-config/skills/artifacts
-  name: string;
-  path: string;
-  size: number;
-  modified: number; // ms
-  meta?: Record<string, unknown> | null;
-}
-
-export interface Summary {
-  totalTokens: number;
-  promptTokens: number;
-  completionTokens: number;
-  reasoningTokens: number;
-  cachedTokens: number;
-  credits: number;
-  requests: number;
-  success: number;
-  successRate: number;
-  avgTokensPerReq: number;
-  cacheHitRate: number;
-  avgLatencyMs: number;
-}
-
-export interface DashboardSummary {
-  current: Summary;
-  previous: Summary;
-}
-
-export interface TrendPoint {
-  bucket: string;
-  tokens: number;
-  credits: number;
-  requests: number;
-}
-
-export interface TopItem {
-  key: string;
-  label: string;
-  tokens: number;
-  credits: number;
-  requests: number;
-}
-
-export interface HeatCell {
-  weekday: number; // 0=Mon
-  hour: number; // 0-23
-  tokens: number;
-}
-
-export interface BalancePoint {
-  ts: number;
-  uid: string;
-  remaining: number;
-}
-
-// 请求流水（本工具代理/导入的每条记录）
-export interface RequestRow {
-  ts: number;
-  uid: string;
-  model: string;
-  source: string; // proxy / app
-  totalTokens: number;
-  credits: number;
-  latencyMs: number;
-  status: number;
-  ok: boolean;
-}
-
-// 各账号真实扣费（来自官方账单）
-export interface AccountBillingItem {
-  uid: string;
-  nickname: string;
-  credits: number;
-  requests: number;
-}
-
-export interface AccountBilling {
-  days: number;
-  total: number;
-  items: AccountBillingItem[];
 }
 
 // WorkBuddy 内置模型（实时拉取，字段以官方客户端为准）

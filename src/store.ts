@@ -1,7 +1,7 @@
 // 全局状态：账号列表、设置、主题、反代状态。
 import { create } from "zustand";
 import { api, errText } from "./api";
-import type { Account, AppInfo, AppSettings, ProxyStatus } from "./types";
+import type { Account, AppInfo, AppSettings } from "./types";
 
 export const defaultSettings: AppSettings = {
   proxy: {
@@ -27,15 +27,12 @@ interface Store {
   info?: AppInfo;
   settings: AppSettings;
   accounts: Account[];
-  proxy?: ProxyStatus;
   loading: boolean;
 
   init: () => Promise<void>;
   reloadAccounts: () => Promise<void>;
-  reloadProxy: () => Promise<void>;
   saveSettings: (s: AppSettings) => Promise<void>;
   setThemePref: (t: string) => void;
-  setMinimizeToTray: (v: boolean) => void;
 }
 
 export const useStore = create<Store>((set, get) => ({
@@ -46,13 +43,12 @@ export const useStore = create<Store>((set, get) => ({
   init: async () => {
     set({ loading: true });
     try {
-      const [info, settings, accounts, proxy] = await Promise.all([
+      const [info, settings, accounts] = await Promise.all([
         api.appInfo(),
         api.getSettings(),
         api.listAccounts(),
-        api.proxyStatus(),
       ]);
-      set({ info, settings, accounts, proxy });
+      set({ info, settings, accounts });
     } catch (e) {
       console.error("初始化失败:", errText(e));
     } finally {
@@ -68,18 +64,9 @@ export const useStore = create<Store>((set, get) => ({
     }
   },
 
-  reloadProxy: async () => {
-    try {
-      set({ proxy: await api.proxyStatus() });
-    } catch (e) {
-      console.error(errText(e));
-    }
-  },
-
   saveSettings: async (s: AppSettings) => {
     await api.saveSettings(s);
     set({ settings: s });
-    await get().reloadProxy();
   },
 
   setThemePref: (t: string) => {
@@ -88,10 +75,4 @@ export const useStore = create<Store>((set, get) => ({
     void api.saveSettings(s);
   },
 
-  // 托盘开关单独走轻量命令，避免触发反代重启。
-  setMinimizeToTray: (v: boolean) => {
-    const s = { ...get().settings, minimizeToTray: v };
-    set({ settings: s });
-    void api.setMinimizeToTray(v);
-  },
 }));

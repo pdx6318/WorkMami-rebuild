@@ -3,7 +3,6 @@
 mod accounts;
 mod api;
 mod commands;
-mod data;
 mod error;
 #[cfg(mobile)]
 mod mobile_shim;
@@ -198,14 +197,6 @@ pub fn run() {
         commands::app_info,
         commands::get_settings,
         commands::save_settings,
-        commands::storage_info,
-        commands::set_storage_dir,
-        commands::set_minimize_to_tray,
-        commands::autostart_status,
-        commands::set_autostart,
-        commands::open_data_dir,
-        commands::restart_app,
-        commands::proxy_status,
         commands::list_accounts,
         commands::credential_status,
         commands::set_account_enabled,
@@ -224,21 +215,6 @@ pub fn run() {
         commands::travel_depart,
         commands::travel_claim,
         commands::travel_records,
-        commands::data_list,
-        commands::data_read,
-        commands::data_delete,
-        commands::data_export,
-        commands::data_backup,
-        commands::data_migrate,
-        commands::data_uids,
-        commands::dashboard_summary,
-        commands::dashboard_trend,
-        commands::dashboard_top,
-        commands::dashboard_heatmap,
-        commands::dashboard_balances,
-        commands::dashboard_import_app,
-        commands::dashboard_requests,
-        commands::dashboard_account_billing,
     ]);
 
     builder.run(tauri::generate_context!()).expect("运行 WorkMami 失败");

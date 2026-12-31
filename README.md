@@ -6,13 +6,13 @@
 
 **WorkBuddy 的妈咪，稳稳接住你 🐾**
 
-多账号管理 · 本地反代 · 批量签到 · 猫猫旅行托管 · Token 看板
+多账号管理 · 批量签到 · 猫猫旅行托管
 
 macOS（Apple 芯片 / Intel）&nbsp;·&nbsp; Windows&nbsp;·&nbsp; Android&nbsp;·&nbsp; iOS（未签名 IPA）
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-pink.svg)](./LICENSE)
 ![Platform](https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Android%20%7C%20iOS-lightgrey)
-![Version](https://img.shields.io/badge/version-v0.2.1-ec4899)
+![Version](https://img.shields.io/badge/version-v0.2.2-ec4899)
 
 </div>
 
@@ -34,8 +34,6 @@ WorkMami 把散落在多个 WorkBuddy 账号里的额度、任务和签到，收
 | **本地反代** | 把 WorkBuddy 模型以 OpenAI 兼容接口在本机反代出来，供任意支持自定义模型的客户端接入；真流式透传、智能选号、粘性会话、模型回落，长任务稳定不断流 |
 | **签到中心** | 一键批量签到，自动检测当日是否已签、防重复；可开启后台定时自动签到 |
 | **猫猫旅行托管** | 每天自动派猫猫出行、到站领奖，展示"派出于 / 奖励领于"时刻；后台每 60 分钟巡检，连续确认全部账号达当日上限后自动熔断，降低调用频率防风控 |
-| **Token 看板** | 各账号余额折线图、反代调用流水与用量统计、积分清单双口径归因 |
-| **数据管理** | 会话跨账号迁移、整库备份与导出，数据全程留在本地 |
 
 ## 下载
 
@@ -55,13 +53,13 @@ WorkMami 把散落在多个 WorkBuddy 账号里的额度、任务和签到，收
 
 | 文件 | 平台 | 说明 |
 | --- | --- | --- |
-| `WorkMami-<版本>-arm64-v8a.apk` / `WorkMami-<版本>-armeabi-v7a.apk` | Android 7.0+（minSdk 24） | 可安装 APK（如 `WorkMami-0.2.1-arm64-v8a.apk`） |
-| `WorkMami-<版本>-unsigned.ipa` | iOS 14+ | **未签名**，需用 AltStore / Sideloadly / 全能签等工具自签后安装（如 `WorkMami-0.2.1-unsigned.ipa`） |
+| `WorkMami-<版本>-arm64-v8a.apk` / `WorkMami-<版本>-armeabi-v7a.apk` | Android 7.0+（minSdk 24） | 可安装 APK（如 `WorkMami-0.2.2-arm64-v8a.apk`） |
+| `WorkMami-<版本>-unsigned.ipa` | iOS 14+ | **未签名**，需用 AltStore / Sideloadly / 全能签等工具自签后安装（如 `WorkMami-0.2.2-unsigned.ipa`） |
 
 移动端能力说明：
 
-- **可用**：应用内网页授权登录（登录页内直接显示微信扫码二维码，也支持手机号 / QQ / 邮箱，页面右下角有「返回应用」按钮）、积分刷新、签到中心、猫猫旅行托管、Token 看板、积分清单。
-- **桌面专属**：系统托盘、开机自启、数据目录切换、扫描本机 WorkBuddy 数据（移动端没有桌面客户端数据）。
+- **可用**：应用内网页授权登录（登录页内直接显示微信扫码二维码，也支持手机号 / QQ / 邮箱，页面右下角有「返回应用」按钮）、积分刷新、签到中心、猫猫旅行托管、积分清单。
+- **已精简的模块**：代理设置、数据管理、Token 看板、设置页与开机自启入口已从应用内移除（后端保留反代与本地数据能力，界面菜单仅保留账号管理 / 签到中心 / 猫猫旅行）。
 - **凭证存储**：移动端保存在应用私有沙盒目录（AES-256-GCM 加密），卸载应用即清除。
 
 ## 安装注意事项

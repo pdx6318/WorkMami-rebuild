@@ -11,36 +11,24 @@ import {
 import type { ThemeConfig } from "antd";
 import zhCN from "antd/locale/zh_CN";
 import {
-  CloudServerOutlined,
   CompassOutlined,
-  DashboardOutlined,
-  DatabaseOutlined,
   GiftOutlined,
   MenuOutlined,
-  SettingOutlined,
   TeamOutlined,
 } from "@ant-design/icons";
 import { useStore } from "./store";
 import { isMobilePlatform } from "./platform";
 import logo from "./assets/logo.png";
 import Accounts from "./pages/Accounts";
-import ProxySettings from "./pages/Proxy";
-import DataPage from "./pages/Data";
 import Checkin from "./pages/Checkin";
 import Travel from "./pages/Travel";
-import Dashboard from "./pages/Dashboard";
-import Settings from "./pages/Settings";
 
 const { Sider, Content, Header } = Layout;
 
 const MENU = [
   { key: "accounts", label: "账号管理", icon: <TeamOutlined /> },
-  { key: "proxy", label: "代理设置", icon: <CloudServerOutlined /> },
-  { key: "data", label: "数据管理", icon: <DatabaseOutlined /> },
   { key: "checkin", label: "签到中心", icon: <GiftOutlined /> },
   { key: "travel", label: "猫猫旅行", icon: <CompassOutlined /> },
-  { key: "dashboard", label: "Token 看板", icon: <DashboardOutlined /> },
-  { key: "settings", label: "设置", icon: <SettingOutlined /> },
 ];
 
 function useSystemDark() {
@@ -200,12 +188,8 @@ export default function App() {
   const pages = (
     <>
       {active === "accounts" && <Accounts />}
-      {active === "proxy" && <ProxySettings />}
-      {active === "data" && <DataPage />}
       {active === "checkin" && <Checkin />}
       {active === "travel" && <Travel />}
-      {active === "dashboard" && <Dashboard />}
-      {active === "settings" && <Settings />}
     </>
   );
 

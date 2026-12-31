@@ -2,28 +2,16 @@
 import { invoke } from "@tauri-apps/api/core";
 import type {
   Account,
-  AccountBilling,
   AppInfo,
   AppSettings,
-  BalancePoint,
   CheckinResult,
   CheckinStatus,
   CreditLedger,
-  DashboardSummary,
-  DataItem,
-  HeatCell,
   ModelInfo,
   OAuthPoll,
   OAuthStart,
-  ProxyStatus,
   RefreshResult,
-  RequestRow,
-  StorageChange,
-  StorageInfo,
-  Summary,
-  TopItem,
   TravelOverview,
-  TrendPoint,
 } from "./types";
 
 export const api = {
@@ -32,20 +20,6 @@ export const api = {
   getSettings: () => invoke<AppSettings>("get_settings"),
   saveSettings: (settings: AppSettings) =>
     invoke<void>("save_settings", { settings }),
-  proxyStatus: () => invoke<ProxyStatus>("proxy_status"),
-
-  // 数据存储目录 / 系统
-  storageInfo: () => invoke<StorageInfo>("storage_info"),
-  setStorageDir: (dir: string | null, migrate: boolean) =>
-    invoke<StorageChange>("set_storage_dir", { dir, migrate }),
-  openDataDir: (path?: string) =>
-    invoke<void>("open_data_dir", { path: path ?? null }),
-  setMinimizeToTray: (enabled: boolean) =>
-    invoke<void>("set_minimize_to_tray", { enabled }),
-  autostartStatus: () => invoke<boolean>("autostart_status"),
-  setAutostart: (enabled: boolean) =>
-    invoke<void>("set_autostart", { enabled }),
-  restartApp: () => invoke<void>("restart_app"),
 
   // 账号
   listAccounts: () => invoke<Account[]>("list_accounts"),
@@ -82,43 +56,6 @@ export const api = {
     invoke<unknown>("travel_depart", { uid, locationId }),
   travelClaim: (uid: string) => invoke<unknown>("travel_claim", { uid }),
 
-  // 数据管理
-  dataUids: () => invoke<string[]>("data_uids"),
-  dataList: (category: string, uid?: string) =>
-    invoke<DataItem[]>("data_list", { category, uid: uid ?? null }),
-  dataRead: (item: DataItem) => invoke<string>("data_read", { item }),
-  dataDelete: (items: DataItem[]) => invoke<number>("data_delete", { items }),
-  dataExport: (item: DataItem, destDir: string) =>
-    invoke<string>("data_export", { item, destDir }),
-  dataBackup: (items: DataItem[], label: string, destDir?: string) =>
-    invoke<string>("data_backup", { items, label, destDir: destDir || null }),
-  dataMigrate: (fromUid: string, toUid: string, categories: string[]) =>
-    invoke<number>("data_migrate", { fromUid, toUid, categories }),
-
-  // 看板
-  dashboardSummary: (fromMs: number, toMs: number) =>
-    invoke<DashboardSummary>("dashboard_summary", { fromMs, toMs }),
-  dashboardTrend: (fromMs: number, toMs: number, granularity: string) =>
-    invoke<TrendPoint[]>("dashboard_trend", { fromMs, toMs, granularity }),
-  dashboardTop: (
-    fromMs: number,
-    toMs: number,
-    kind: "models" | "sessions" | "accounts",
-    limit?: number,
-  ) => invoke<TopItem[]>("dashboard_top", { fromMs, toMs, kind, limit }),
-  dashboardHeatmap: (fromMs: number, toMs: number) =>
-    invoke<HeatCell[]>("dashboard_heatmap", { fromMs, toMs }),
-  dashboardBalances: () => invoke<BalancePoint[]>("dashboard_balances"),
-  dashboardImportApp: (uid?: string) =>
-    invoke<number>("dashboard_import_app", { uid: uid ?? null }),
-  dashboardRequests: (fromMs: number, toMs: number, limit?: number) =>
-    invoke<RequestRow[]>("dashboard_requests", {
-      fromMs,
-      toMs,
-      limit: limit ?? null,
-    }),
-  dashboardAccountBilling: (fromMs: number, toMs: number) =>
-    invoke<AccountBilling>("dashboard_account_billing", { fromMs, toMs }),
 };
 
 // 错误信息规整：后端 WmError 序列化为 {code, message}，也可能是字符串。
@@ -133,5 +70,3 @@ export function errText(e: unknown): string {
     return String(e);
   }
 }
-
-export type { Summary };

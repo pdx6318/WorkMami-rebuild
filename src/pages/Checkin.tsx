@@ -15,7 +15,6 @@ import {
 import dayjs from "dayjs";
 import { GiftOutlined, ReloadOutlined } from "@ant-design/icons";
 import { api, errText } from "../api";
-import { isMobilePlatform } from "../platform";
 import { useStore } from "../store";
 import type { CheckinResult } from "../types";
 
@@ -23,34 +22,11 @@ export default function Checkin() {
   const accounts = useStore((s) => s.accounts);
   const settings = useStore((s) => s.settings);
   const saveSettings = useStore((s) => s.saveSettings);
-  const mobile = isMobilePlatform(useStore((s) => s.info?.platform));
 
   const [running, setRunning] = useState(false);
   const [results, setResults] = useState<Record<string, CheckinResult>>({});
   const [auto, setAuto] = useState(settings.checkin);
-  const [autostart, setAutostart] = useState(false);
-  const [autostartLoading, setAutostartLoading] = useState(false);
-
   useEffect(() => setAuto(settings.checkin), [settings.checkin]);
-  useEffect(() => {
-    api
-      .autostartStatus()
-      .then(setAutostart)
-      .catch(() => {});
-  }, []);
-
-  const toggleAutostart = async (v: boolean) => {
-    setAutostartLoading(true);
-    try {
-      await api.setAutostart(v);
-      setAutostart(v);
-      message.success(v ? "已开启开机自启" : "已关闭开机自启");
-    } catch (e) {
-      message.error(errText(e) || "设置失败");
-    } finally {
-      setAutostartLoading(false);
-    }
-  };
 
   const eligible = accounts.filter((a) => a.has_local_token);
   // 今日已签数：兼顾持久化的 today_checked_in 与本次刚签成功的结果（刚签到后 store 未重载也能即时反映）。
@@ -234,24 +210,10 @@ export default function Checkin() {
                 />
                 <span>完成后系统通知</span>
               </Space>
-              {!mobile && (
-                <Space>
-                  <Switch
-                    checked={autostart}
-                    loading={autostartLoading}
-                    onChange={toggleAutostart}
-                  />
-                  <span>开机自动启动</span>
-                </Space>
-              )}
               <Alert
                 type="warning"
                 showIcon
-                message={
-                  mobile
-                    ? "定时签到需保持应用在前台运行；应用被系统挂起时不会触发，重新打开后会补跑一次。"
-                    : "定时签到需保持应用运行，建议开启上方「开机自动启动」。错过时间启动后会补跑一次。"
-                }
+                message="定时签到需保持应用运行；手机端需保持应用在前台，应用被系统挂起时不会触发，重新打开后会补跑一次。"
               />
               <Button type="primary" onClick={saveAuto} icon={<ReloadOutlined />}>
                 保存设置
